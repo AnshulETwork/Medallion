@@ -34,6 +34,8 @@ NOTEBOOKS = {
     'nb_silver_clean': 'Silver: clean new rows and MERGE, or full rebuild.',
     'nb_gold_model': 'Gold: full rebuild, config-driven and logged.',
     'nb_cdf_explore': 'Hands-on: read the Delta change data feed and time travel.',
+    'nb_deploy_pipeline': 'Presenter, run once: creates pl_riverbend_medallion with this workspace notebook ids.',
+    'nb_deploy_semantic_model': 'Presenter, run once: creates sm_riverbend_membership (Direct Lake) on lh_gold.',
 }
 
 PLATFORM_SCHEMA = 'https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json'

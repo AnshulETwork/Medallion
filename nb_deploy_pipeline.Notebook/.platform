@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_deploy_pipeline",
+    "description": "Presenter, run once: creates pl_riverbend_medallion with this workspace notebook ids."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "b6aa4e57-345b-43f8-8682-1b50c30d1b97"
+  }
+}
