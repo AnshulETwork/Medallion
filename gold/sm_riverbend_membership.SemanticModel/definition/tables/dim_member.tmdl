@@ -1,0 +1,60 @@
+table dim_member
+
+	measure 'Active Members' = CALCULATE(COUNTROWS(dim_member), dim_member[member_status] = "Active")
+		formatString: #,0
+
+	column member_key
+		dataType: int64
+		isKey
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: member_key
+
+	column member_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: member_id
+
+	column full_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: full_name
+
+	column email
+		dataType: string
+		summarizeBy: none
+		sourceColumn: email
+
+	column city
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city
+
+	column join_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: join_date
+
+	column join_year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: join_year
+
+	column membership_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: membership_type
+
+	column member_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: member_status
+
+	partition dim_member = entity
+		mode: directLake
+		source
+			entityName: dim_member
+			schemaName: dbo
+			expressionSource: 'DirectLake - lh_gold'

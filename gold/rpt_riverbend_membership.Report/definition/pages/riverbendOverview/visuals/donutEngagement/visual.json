@@ -1,0 +1,76 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "donutEngagement",
+  "position": {
+    "x": 645,
+    "y": 450,
+    "z": 10000,
+    "width": 615,
+    "height": 255,
+    "tabOrder": 10000
+  },
+  "visual": {
+    "visualType": "donutChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "member_engagement"
+                    }
+                  },
+                  "Property": "engagement_tier"
+                }
+              },
+              "queryRef": "member_engagement.engagement_tier"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "member_engagement"
+                    }
+                  },
+                  "Property": "Members"
+                }
+              },
+              "queryRef": "member_engagement.Members"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Members by Engagement Tier'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

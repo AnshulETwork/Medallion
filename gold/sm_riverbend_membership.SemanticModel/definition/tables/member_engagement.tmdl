@@ -1,0 +1,53 @@
+table member_engagement
+
+	measure Members = DISTINCTCOUNT(member_engagement[member_key])
+		formatString: #,0
+
+	column member_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: member_key
+
+	column events_registered
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: events_registered
+
+	column events_attended
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: events_attended
+
+	column event_spend
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: event_spend
+
+	column total_dues_paid
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: total_dues_paid
+
+	column dues_payments
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: dues_payments
+
+	column engagement_tier
+		dataType: string
+		summarizeBy: none
+		sourceColumn: engagement_tier
+
+	partition member_engagement = entity
+		mode: directLake
+		source
+			entityName: member_engagement
+			schemaName: dbo
+			expressionSource: 'DirectLake - lh_gold'

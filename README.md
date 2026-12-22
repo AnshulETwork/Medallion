@@ -12,7 +12,9 @@ Medallion/
 │   └── nb_silver_clean                Session 1, changed in 2: clean new rows, then MERGE
 ├── gold/
 │   ├── lh_gold.Lakehouse              star schema and member engagement
-│   └── nb_gold_model                  Session 1, changed in 2: full rebuild, logged
+│   ├── nb_gold_model                  Session 1, changed in 2: full rebuild, logged
+│   ├── sm_riverbend_membership        Session 1: Direct Lake model, relationships and measures
+│   └── rpt_riverbend_membership       Session 1: Riverbend Membership Overview (Jose's three questions)
 ├── shared/
 │   ├── nb_common                      Session 2: shared helpers; creates the etl_ control tables
 │   ├── nb_generate_raw_data           Session 1: the four AMS export files
@@ -27,14 +29,15 @@ Medallion/
     └── tools/build.py                 regenerates the notebooks, import/ and the booklet code
 ```
 
-The semantic model and report (Session 1, Step 6) are built in the workspace and committed from **Source control**; move them into `gold/`.
+The semantic model reads `lh_gold` with Direct Lake on OneLake. Its source is set in `gold/sm_riverbend_membership.SemanticModel/definition/expressions.tmdl` (ET_POC workspace id and `lh_gold` id); change both ids to point it at another workspace.
 
 ## Run order (empty workspace)
 
 1. **Source control**, **Update all**.
 2. Run `nb_generate_raw_data`.
 3. Run `pl_riverbend_medallion` (`load_mode` = `config`). The first run finds no tables and loads everything in full.
-4. Session 2 demo: run `nb_generate_increment`, then the pipeline again.
+4. Open `rpt_riverbend_membership`. If the model shows no data, open `sm_riverbend_membership` and select **Refresh**.
+5. Session 2 demo: run `nb_generate_increment`, then the pipeline again, then refresh the report.
 
 ## Change a notebook
 

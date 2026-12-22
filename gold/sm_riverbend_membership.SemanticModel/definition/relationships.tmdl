@@ -1,0 +1,25 @@
+relationship registration_member
+	fromColumn: fact_event_registration.member_key
+	toColumn: dim_member.member_key
+
+relationship registration_event
+	fromColumn: fact_event_registration.event_key
+	toColumn: dim_event.event_key
+
+relationship registration_date
+	fromColumn: fact_event_registration.date_key
+	toColumn: dim_date.date_key
+
+relationship payment_member
+	fromColumn: fact_dues_payment.member_key
+	toColumn: dim_member.member_key
+
+relationship payment_date
+	fromColumn: fact_dues_payment.date_key
+	toColumn: dim_date.date_key
+
+relationship engagement_member
+	fromColumn: member_engagement.member_key
+	fromCardinality: one
+	toColumn: dim_member.member_key
+	crossFilteringBehavior: bothDirections

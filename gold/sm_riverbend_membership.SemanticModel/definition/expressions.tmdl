@@ -1,0 +1,8 @@
+/// Direct Lake on OneLake: the ET_POC workspace id / lh_gold lakehouse id. Change both to point the model at another workspace.
+expression 'DirectLake - lh_gold' =
+		let
+		    Source = AzureStorage.DataLake("https://onelake.dfs.fabric.microsoft.com/6fcf52f1-3dbf-4087-9a56-e60862c050dd/eeadc535-8814-4f49-ab4e-5d8a69be3066", [HierarchicalNavigation=true])
+		in
+		    Source
+
+	annotation PBI_IncludeFutureArtifacts = False

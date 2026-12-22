@@ -1,0 +1,46 @@
+table fact_dues_payment
+
+	measure 'Dues Revenue' = SUM(fact_dues_payment[amount])
+		formatString: \$#,0.00
+
+	column payment_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_id
+
+	column member_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: member_key
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column payment_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_type
+
+	column payment_method
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payment_method
+
+	column amount
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: amount
+
+	partition fact_dues_payment = entity
+		mode: directLake
+		source
+			entityName: fact_dues_payment
+			schemaName: dbo
+			expressionSource: 'DirectLake - lh_gold'

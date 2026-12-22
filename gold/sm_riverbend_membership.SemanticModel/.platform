@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "sm_riverbend_membership",
+    "description": "Gold: Direct Lake model over lh_gold that answers Jose's three questions."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "d18e02ee-e896-472d-bc91-787225c06843"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "columnDuesByType",
+  "position": {
+    "x": 20,
+    "y": 450,
+    "z": 9000,
+    "width": 615,
+    "height": 255,
+    "tabOrder": 9000
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_member"
+                    }
+                  },
+                  "Property": "membership_type"
+                }
+              },
+              "queryRef": "dim_member.membership_type"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_dues_payment"
+                    }
+                  },
+                  "Property": "Dues Revenue"
+                }
+              },
+              "queryRef": "fact_dues_payment.Dues Revenue"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Dues Revenue by Membership Type'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

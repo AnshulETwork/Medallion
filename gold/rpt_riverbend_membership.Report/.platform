@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "rpt_riverbend_membership",
+    "description": "Gold: Riverbend Membership Overview, answering Jose's three questions."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "45a898ce-5ace-4f03-a2eb-94445a31a4bc"
+  }
+}

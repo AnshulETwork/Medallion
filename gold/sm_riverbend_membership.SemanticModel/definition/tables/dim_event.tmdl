@@ -1,0 +1,47 @@
+table dim_event
+
+	column event_key
+		dataType: int64
+		isKey
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: event_key
+
+	column event_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_id
+
+	column event_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_name
+
+	column event_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_type
+
+	column event_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: event_date
+
+	column location
+		dataType: string
+		summarizeBy: none
+		sourceColumn: location
+
+	column member_price
+		dataType: double
+		formatString: #,0.00
+		summarizeBy: none
+		sourceColumn: member_price
+
+	partition dim_event = entity
+		mode: directLake
+		source
+			entityName: dim_event
+			schemaName: dbo
+			expressionSource: 'DirectLake - lh_gold'
