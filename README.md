@@ -1,6 +1,6 @@
 # Medallion
 
-Riverbend medallion workshop on Microsoft Fabric. This repo is synced to the workspace with Fabric Git integration; each folder below becomes a workspace folder: one per medallion layer, plus `supporting` for helper notebooks.
+Riverbend medallion workshop on Microsoft Fabric. This repo is synced to the workspace with Fabric Git integration; each folder below becomes a workspace folder: one per medallion layer, plus `shared` for helper notebooks.
 
 ```
 Medallion/
@@ -13,7 +13,7 @@ Medallion/
 ├── gold/
 │   ├── lh_gold.Lakehouse              star schema and member engagement
 │   └── nb_gold_model                  Session 1, changed in 2: full rebuild, logged
-├── supporting/
+├── shared/
 │   ├── nb_common                      Session 2: shared helpers; creates the etl_ control tables
 │   ├── nb_generate_raw_data           Session 1: the four AMS export files
 │   ├── nb_generate_increment          Session 2: one daily batch of new and changed rows

@@ -24,11 +24,11 @@ IMPORT_DIR = SESSION_DIR / 'import'
 BOOKLET_TEMPLATE = SESSION_DIR / 'booklet' / 'booklet.template.html'
 BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
 
-# Workspace folder of each notebook: one folder per medallion layer, helpers in 'supporting'.
+# Workspace folder of each notebook: one folder per medallion layer, helpers in 'shared'.
 NOTEBOOK_FOLDERS = {
     'nb_bronze_ingest': 'bronze', 'nb_silver_clean': 'silver', 'nb_gold_model': 'gold',
-    'nb_common': 'supporting', 'nb_generate_raw_data': 'supporting',
-    'nb_generate_increment': 'supporting', 'nb_cdf_explore': 'supporting',
+    'nb_common': 'shared', 'nb_generate_raw_data': 'shared',
+    'nb_generate_increment': 'shared', 'nb_cdf_explore': 'shared',
 }
 
 # Every notebook in the workspace, with the description shown in Fabric.
