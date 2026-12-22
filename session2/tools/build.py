@@ -28,14 +28,11 @@ BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
 NOTEBOOKS = {
     'nb_common': 'Shared settings and helpers. Loaded by other notebooks with %run.',
     'nb_generate_raw_data': 'Session 1: simulates the AMS full exports into Files/landing.',
-    'nb_setup_incremental': 'Run once: control tables, starting watermarks, change data feed.',
     'nb_generate_increment': 'Simulates the AMS: writes one daily batch of new and changed rows.',
     'nb_bronze_ingest': 'Bronze: incremental append by batch watermark, or full reload.',
     'nb_silver_clean': 'Silver: clean new rows and MERGE, or full rebuild.',
     'nb_gold_model': 'Gold: full rebuild, config-driven and logged.',
     'nb_cdf_explore': 'Hands-on: read the Delta change data feed and time travel.',
-    'nb_deploy_pipeline': 'Presenter, run once: creates pl_riverbend_medallion with this workspace notebook ids.',
-    'nb_deploy_semantic_model': 'Presenter, run once: creates sm_riverbend_membership (Direct Lake) on lh_gold.',
 }
 
 PLATFORM_SCHEMA = 'https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json'

@@ -206,8 +206,18 @@ def process_table(config_row, load_type):
     if load_type == 'incremental' and not table_exists('silver', table):    # very first load: nothing to merge into
         logger.info('silver.%s does not exist yet: first load runs in full', table)
         load_type = 'full'
-    watermark = get_watermark(table, 'silver')
     raw = read_table('bronze', table)
+    if '_batch_id' not in raw.columns:                                        # bronze not yet loaded by Session 2 code
+        raw = raw.withColumn('_batch_id', F.lit(None).cast('string'))
+    watermark = get_watermark(table, 'silver')
+    if load_type == 'incremental':
+        if not cdf_enabled('silver', table):                                  # record every change from now on
+            enable_cdf('silver', table)
+            logger.info('silver.%s: change data feed switched on', table)
+        if watermark is None:                                                 # first incremental run after Session 1:
+            watermark = (raw.filter(F.col('_batch_id').isNull() | (F.col('_batch_id') == INITIAL_BATCH_ID))
+                         .agg(F.date_format(F.max('_ingested_at'), WATERMARK_TS_FORMAT)).first()[0])
+            logger.info('silver.%s: Session 1 rows count as already loaded (up to %s)', table, watermark)
     if load_type == 'incremental' and watermark:
         raw = raw.filter(F.col('_ingested_at') > F.to_timestamp(F.lit(watermark)))   # only rows we have not seen
     rows_read = raw.count()

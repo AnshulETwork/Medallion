@@ -22,6 +22,7 @@
 # | Metadata | `read_config` (what to load), `get_watermark` / `set_watermark` (where we left off) |
 # | Run log | `log_run` writes one audit row per table per run into `etl_run_log` |
 # | Delta helpers | `merge_upsert`, `delete_matching_keys`, `latest_per_key`, `enable_cdf` |
+# | Control tables | Created automatically the first time this runs (`etl_config` is seeded with the four tables) |
 
 # CELL ********************
 
@@ -175,7 +176,7 @@ def require_tables(layer, tables):
     """Stop with a friendly message if tables that should exist are missing."""
     missing = [t for t in tables if not table_exists(layer, t)]
     if missing:
-        raise RuntimeError(f'Missing {layer} tables {missing}. Complete Session 1 (and nb_setup_incremental) first.')
+        raise RuntimeError(f'Missing {layer} tables {missing}. Complete Session 1 first.')
 
 # METADATA ********************
 
@@ -361,7 +362,43 @@ def cdf_enabled(layer, table):
     properties = DeltaTable.forPath(spark, table_path(layer, table)).detail().first()['properties'] or {}
     return properties.get('delta.enableChangeDataFeed', 'false').lower() == 'true'
 
+# METADATA ********************
 
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# Cell 7: create the control tables the first time (nothing happens once they exist).
+CONFIG_COLUMNS = ('table_name string, source_file string, business_key string, load_type string, '
+                  'load_order int, is_active boolean, description string')
+CONFIG_SEED = [    # the starting rows; afterwards you edit the etl_config TABLE, not this list
+    ('members',       'members.csv',       'member_id',       'incremental', 1, True, 'One row per member'),
+    ('events',        'events.csv',        'event_id',        'incremental', 1, True, 'One row per event'),
+    ('registrations', 'registrations.csv', 'registration_id', 'incremental', 2, True, 'Who signed up for which event'),
+    ('dues_payments', 'dues_payments.csv', 'payment_id',      'incremental', 2, True, 'Annual dues paid by members'),
+]
+WATERMARK_COLUMNS = 'table_name string, layer string, watermark_value string, updated_at timestamp, run_id string'
+
+
+def ensure_control_tables():
+    """Create etl_config (seeded), etl_watermark and etl_run_log in the bronze lakehouse if they are missing."""
+    wanted = [(CONFIG_TABLE, lambda: spark.createDataFrame(CONFIG_SEED, CONFIG_COLUMNS)),
+              (WATERMARK_TABLE, lambda: spark.createDataFrame([], WATERMARK_COLUMNS)),
+              (RUN_LOG_TABLE, lambda: spark.createDataFrame([], RUN_LOG_SCHEMA))]
+    for table, build in wanted:
+        try:
+            if not table_exists('bronze', table):
+                write_table(build(), 'bronze', table, 'overwrite')
+                logger.info('Created control table %s', table)
+        except Exception as exc:
+            logger.error('Could not create control table %s: %s', table, exc)
+            raise
+
+
+ensure_control_tables()
 logger.info('nb_common loaded')
 
 # METADATA ********************

@@ -49,12 +49,11 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 </ul>
 
 <h3>What changes, and what does not</h3>
-<p>You keep your workspace, the three lakehouses, all 16 tables, the semantic model and the report. You change three notebooks and the pipeline, and add four notebooks.</p>
+<p>You keep your workspace, the three lakehouses, all 16 tables, the semantic model and the report. You change three notebooks and the pipeline, and add three notebooks and a variable library.</p>
 <div class="tw"><table><thead><tr><th>Item</th><th>Change</th><th>Effort</th></tr></thead><tbody>
 <tr><td>Lakehouses, semantic model, report</td><td>Nothing</td><td>None</td></tr>
 <tr><td><code>vl_riverbend</code> (new variable library)</td><td>Six settings: lakehouse names, folders, schema</td><td>5 minutes</td></tr>
 <tr><td><code>nb_common</code> (new, import)</td><td>Shared settings, logging and helpers for every notebook</td><td>Import</td></tr>
-<tr><td><code>nb_setup_incremental</code> (new, import)</td><td>Run once: control tables, watermarks, change data feed</td><td>Import and run</td></tr>
 <tr><td><code>nb_generate_increment</code> (new, import)</td><td>Plays the AMS: writes a daily batch</td><td>Import and run</td></tr>
 <tr><td><code>nb_cdf_explore</code> (new, import)</td><td>Hands-on with the change data feed and time travel</td><td>Import and run</td></tr>
 <tr><td><code>nb_bronze_ingest</code></td><td>Append only new batches</td><td>Replace the cells</td></tr>
@@ -79,7 +78,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <div class="tw"><table><thead><tr><th>Time</th><th>Topic</th><th>Steps</th><th>Format</th></tr></thead><tbody>
 <tr><td>0:00</td><td>Welcome; back up your notebooks</td><td>0</td><td>Everyone</td></tr>
 <tr><td>0:05</td><td>Full vs. incremental</td><td>1</td><td>Talk</td></tr>
-<tr><td>0:15</td><td>No hardcoded values: variable library, config table</td><td>2, 3</td><td>Demo, then you run one notebook</td></tr>
+<tr><td>0:15</td><td>No hardcoded values: variable library, config table</td><td>2, 3</td><td>Demo</td></tr>
 <tr><td>0:25</td><td>Incremental hands-on: batch, bronze, silver, gold</td><td>4 to 7</td><td><strong>Hands-on</strong></td></tr>
 <tr><td>0:50</td><td>Change data feed and time travel</td><td>9</td><td><strong>Hands-on</strong></td></tr>
 <tr><td>1:02</td><td>Pipeline and metadata-driven in action</td><td>8, 10</td><td>Demo (try it after the session)</td></tr>
@@ -109,15 +108,15 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <ul>
 <li>The Session 1 lab is complete: three lakehouses, four notebooks with data in bronze, silver and gold, the semantic model and the report. Run <code>pl_riverbend_medallion</code> once before the session so all tables are fresh.</li>
 <li>Your Fabric trial still has days left. Check under your profile picture, then <strong>Account manager</strong>. A trial lasts 60 days.</li>
-<li>You have the four notebook files <code>nb_common.ipynb</code>, <code>nb_setup_incremental.ipynb</code>, <code>nb_generate_increment.ipynb</code> and <code>nb_cdf_explore.ipynb</code> from the session folder (<code>session2/import</code>).</li>
+<li>You have the three notebook files <code>nb_common.ipynb</code>, <code>nb_generate_increment.ipynb</code> and <code>nb_cdf_explore.ipynb</code> from the session folder (<code>session2/import</code>).</li>
 </ul>
-<h3>Import the four new notebooks (before the session)</h3>
+<h3>Import the three new notebooks (before the session)</h3>
 <ol>
 <li>Open your workspace <code>ws_riverbend_medallion</code>.</li>
 <li>Select <strong>Import</strong>, then <strong>Notebook</strong>, then <strong>From this computer</strong>.</li>
-<li>Select the four <code>.ipynb</code> files and select <strong>Open</strong>, then <strong>Upload</strong>.</li>
+<li>Select the three <code>.ipynb</code> files and select <strong>Open</strong>, then <strong>Upload</strong>.</li>
 </ol>
-<p><strong>You should see:</strong> four new notebooks in the workspace list. They read and write through OneLake paths, so they do not need a default lakehouse.</p>
+<p><strong>You should see:</strong> three new notebooks in the workspace list. They read and write through OneLake paths, so they do not need a default lakehouse.</p>
 
 <h2 id="step0">Step 0: Back up your Session 1 notebooks</h2>
 <p><strong>Purpose:</strong> keep a working copy of Session 1, so a mistake today never costs you the lab you already finished. <strong>Time:</strong> 2 minutes.</p>
@@ -192,28 +191,24 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <p>The other cells give every notebook the same tools: <code>read_table</code> and <code>write_table</code> for any layer, <code>read_config</code>, <code>get_watermark</code> and <code>set_watermark</code>, <code>log_run</code>, and <code>merge_upsert</code>.</p>
 
 <h2 id="step3">Step 3: The control tables</h2>
-<p><strong>Purpose:</strong> create the tables that drive and record every run, and prepare the Session 1 tables for incremental loading. <strong>Time:</strong> 5 minutes.</p>
+<p><strong>Purpose:</strong> meet the three tables that drive and record every run. <strong>Time:</strong> 3 minutes.</p>
 <div class="tw"><table><thead><tr><th>Table (in lh_bronze)</th><th>Grain</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>etl_config</code></td><td>table</td><td>What to load: source file, business key, load type, load order, active or paused</td></tr>
 <tr><td><code>etl_watermark</code></td><td>table and layer</td><td>Where each table left off</td></tr>
 <tr><td><code>etl_run_log</code></td><td>run, layer and table</td><td>What every run did: rows read, inserted, updated, rejected, status</td></tr>
 </tbody></table></div>
 <p>Config is what <strong>you</strong> decide; the watermark is what the <strong>pipeline</strong> records. Keeping them in separate tables means nobody edits a watermark by accident.</p>
-<h3>3.1 Run nb_setup_incremental</h3>
-<p>Open <code>nb_setup_incremental</code> and select <strong>Run all</strong>. The seed rows for <code>etl_config</code> are in Cell 1:</p>
-{{code:nb_setup_incremental:1}}
-<p>The notebook also:</p>
+<h3>3.1 They create themselves</h3>
+<p>There is nothing to run. The last cell of <code>nb_common</code> creates the three tables the first time any notebook loads it, and seeds <code>etl_config</code> with the four Session 1 tables:</p>
+{{code:nb_common:7}}
+<p>Two more things happen on their own, the first time silver runs incrementally:</p>
 <ul>
-<li>adds a <code>_batch_id</code> column to the four bronze tables (Session 1 rows stay empty, meaning "initial load");</li>
-<li>sets the starting watermarks, so the Session 1 data counts as already processed and nothing is loaded twice;</li>
-<li>switches on the change data feed for the four silver tables (Step 9 explains it):</li>
+<li>the change data feed is switched on for each silver table (Step 9 explains it);</li>
+<li>the Session 1 rows count as already loaded, so nothing is processed twice.</li>
 </ul>
-{{code:nb_setup_incremental:5}}
-<p><strong>You should see:</strong> a final table with one row per table: <code>bronze_has_batch_id</code> and <code>silver_cdf_on</code> both <code>true</code>, a bronze watermark of <code>0000-initial</code> and a silver watermark with the time of your last Session 1 run.</p>
-<p><strong>Checkpoint 3.</strong> <code>lh_bronze</code> holds <code>etl_config</code> (4 rows), <code>etl_watermark</code> (8 rows: 4 tables × bronze and silver) and an empty <code>etl_run_log</code>.</p>
+<p><strong>Checkpoint 3.</strong> After Step 4 (the first notebook that loads <code>nb_common</code>), <code>lh_bronze</code> holds <code>etl_config</code> (4 rows), an empty <code>etl_watermark</code> and an empty <code>etl_run_log</code>.</p>
 <h3>If something goes wrong</h3>
 <ul>
-<li><strong>Missing bronze tables [...]</strong> or <strong>Missing silver tables [...]</strong>: Session 1 is not complete in this workspace. Run <code>pl_riverbend_medallion</code>, then run this notebook again.</li>
 <li><strong>%run fails with "notebook not found"</strong>: <code>nb_common</code> was not imported, or has a different name. It must be called exactly <code>nb_common</code> and sit in the same workspace.</li>
 <li><strong>Warning "Variable library vl_riverbend not available"</strong>: fine for the workshop; the fallback values are used. Check the library's name if you did create it.</li>
 </ul>
@@ -495,7 +490,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td><code>NameError</code> such as <code>read_table is not defined</code></td><td><code>%run nb_common</code> not run, or not in a cell of its own</td><td>Put <code>%run nb_common</code> alone in a cell near the top, run it, then the rest</td></tr>
 <tr><td>%run says notebook not found</td><td><code>nb_common</code> missing or renamed</td><td>Import <code>nb_common.ipynb</code>; the name must be exactly <code>nb_common</code></td></tr>
 <tr><td>Warning that the variable library is not available</td><td>Library not created, misnamed, or not enabled in the tenant</td><td>Fine for the lab (fallback values). Otherwise create <code>vl_riverbend</code> (Step 2.1)</td></tr>
-<tr><td>Path does not exist: <code>.../Tables/dbo/etl_config</code></td><td><code>nb_setup_incremental</code> not run</td><td>Run Step 3</td></tr>
+<tr><td>Path does not exist: <code>.../Tables/dbo/etl_config</code></td><td>The control tables could not be created</td><td>Run <code>nb_common</code> on its own and read its error; check <code>lh_bronze</code> exists</td></tr>
 <tr><td>Every table skipped</td><td>No new batch since the last run</td><td>Run <code>nb_generate_increment</code> with a later <code>batch_date</code></td></tr>
 <tr><td>Batch already exists</td><td>The same <code>batch_date</code> was generated before</td><td>Use a later date, or set <code>overwrite = True</code> if the batch was never loaded</td></tr>
 <tr><td>Bronze row counts doubled</td><td>An old Session 1 notebook ran, or a full reload was appended</td><td>Run bronze once with <code>load_mode = 'full'</code>, then silver with <code>load_mode = 'full'</code></td></tr>
@@ -504,7 +499,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td>Pipeline ignores <code>load_mode</code></td><td>Parameter cell not toggled, or names differ</td><td>Toggle the parameter cell; names must match exactly</td></tr>
 <tr><td>Report numbers did not change</td><td>Direct Lake has not picked up the new version yet</td><td>Refresh the report, or the semantic model from the workspace</td></tr>
 <tr><td>Spark session will not start, or a capacity message</td><td>Too many sessions on a small capacity</td><td>Stop other notebook sessions, wait a minute, retry</td></tr>
-<tr><td>Control tables disappeared</td><td>"Start a layer over" from Session 1 was run on lh_bronze</td><td>That cell drops every table in the lakehouse. Run <code>nb_setup_incremental</code> again</td></tr>
+<tr><td>Control tables disappeared</td><td>"Start a layer over" from Session 1 was run on lh_bronze</td><td>That cell drops every table in the lakehouse. Run any notebook: <code>nb_common</code> recreates them</td></tr>
 </tbody></table></div>
 
 <h3>Start the incremental part over</h3>
@@ -512,7 +507,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <ol>
 <li>In <code>lh_bronze</code>, delete the folder <code>Files/landing/incremental</code>.</li>
 <li>Run <code>nb_bronze_ingest</code>, then <code>nb_silver_clean</code>, then <code>nb_gold_model</code>, each with <code>load_mode = 'full'</code> where it has one. Everything is back to the Session 1 data.</li>
-<li>Clear the watermarks in a notebook cell after <code>%run nb_common</code>, then run <code>nb_setup_incremental</code> again:</li>
+<li>Clear the watermarks in a notebook cell after <code>%run nb_common</code>:</li>
 </ol>
 <div class="code"><button>Copy</button><pre><code>spark.sql(f"DELETE FROM delta.`{table_path('bronze', WATERMARK_TABLE)}`")</code></pre></div>
 
@@ -522,7 +517,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <div class="tw"><table><thead><tr><th>Item</th><th>Name</th><th>Role</th></tr></thead><tbody>
 <tr><td>Variable library</td><td><code>vl_riverbend</code></td><td>Environment settings: lakehouse names and folders</td></tr>
 <tr><td>Control tables</td><td><code>etl_config</code>, <code>etl_watermark</code>, <code>etl_run_log</code></td><td>What to load, where each table left off, what each run did</td></tr>
-<tr><td>Notebooks (new)</td><td><code>nb_common</code>, <code>nb_setup_incremental</code>, <code>nb_generate_increment</code>, <code>nb_cdf_explore</code></td><td>Shared helpers, one-time setup, daily batches, change data feed</td></tr>
+<tr><td>Notebooks (new)</td><td><code>nb_common</code>, <code>nb_generate_increment</code>, <code>nb_cdf_explore</code></td><td>Shared helpers and control tables, daily batches, change data feed</td></tr>
 <tr><td>Notebooks (changed)</td><td><code>nb_bronze_ingest</code>, <code>nb_silver_clean</code>, <code>nb_gold_model</code></td><td>Incremental bronze and silver, logged gold</td></tr>
 <tr><td>Pipeline</td><td><code>pl_riverbend_medallion</code></td><td>Same three steps, now with <code>load_mode</code> and <code>run_id</code></td></tr>
 </tbody></table></div>

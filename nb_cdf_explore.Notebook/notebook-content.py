@@ -68,12 +68,12 @@ display(history.orderBy('version'))
 
 # CELL ********************
 
-# Cell 2: from which version is CDF available? The version right after "SET TBLPROPERTIES" (nb_setup_incremental).
+# Cell 2: from which version is CDF available? The version right after "SET TBLPROPERTIES" (silver switches it on at its first incremental run).
 cdf_on_version = (history.filter(F.col('operation') == 'SET TBLPROPERTIES')
                   .agg(F.max('version').alias('v')).first()['v'])
 latest_version = history.agg(F.max('version').alias('v')).first()['v']
 if cdf_on_version is None:
-    raise RuntimeError(f'CDF was never switched on for silver.{table_to_explore}. Run nb_setup_incremental first.')
+    raise RuntimeError(f'CDF was never switched on for silver.{table_to_explore}. Run nb_silver_clean incrementally first.')
 CDF_START = cdf_on_version + 1
 if CDF_START > latest_version:
     raise RuntimeError('No changes recorded yet. Run nb_generate_increment and the pipeline, then come back.')

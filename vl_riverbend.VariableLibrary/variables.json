@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/variableLibrary/definition/variables/1.0.0/schema.json",
+  "variables": [
+    {
+      "name": "bronze_lakehouse",
+      "note": "Bronze lakehouse name",
+      "type": "String",
+      "value": "lh_bronze"
+    },
+    {
+      "name": "silver_lakehouse",
+      "note": "Silver lakehouse name",
+      "type": "String",
+      "value": "lh_silver"
+    },
+    {
+      "name": "gold_lakehouse",
+      "note": "Gold lakehouse name",
+      "type": "String",
+      "value": "lh_gold"
+    },
+    {
+      "name": "landing_folder",
+      "note": "Session 1 export files, in the bronze lakehouse",
+      "type": "String",
+      "value": "Files/landing"
+    },
+    {
+      "name": "incremental_folder",
+      "note": "Daily batch folders (YYYY-MM-DD), in the bronze lakehouse",
+      "type": "String",
+      "value": "Files/landing/incremental"
+    },
+    {
+      "name": "table_schema",
+      "note": "Lakehouse schema that holds the tables",
+      "type": "String",
+      "value": "dbo"
+    }
+  ]
+}
