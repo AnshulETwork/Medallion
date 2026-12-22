@@ -1,11 +1,11 @@
-"""Build Session 2 outputs from the notebook sources in session2/src.
+"""Build the workshop outputs from the notebook sources in workshop/src.
 
 Outputs (all generated, do not edit by hand):
-  <repo>/<name>.Notebook/        every notebook as a Fabric Git item (synced into the workspace)
-  session2/import/<name>.ipynb   every notebook, for learners to import into their own workspace
-  session2/booklet/index.html    the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
+  notebooks/<name>.Notebook/     every notebook as a Fabric Git item (synced into the workspace)
+  workshop/import/<name>.ipynb   every notebook, for learners to import into their own workspace
+  workshop/booklet/index.html    the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
 
-Usage:  python session2/tools/build.py
+Usage:  python workshop/tools/build.py
 """
 import html
 import json
@@ -17,8 +17,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # Folder layout, relative to this script, so the repo can live anywhere.
-SESSION_DIR = Path(__file__).resolve().parent.parent
+SESSION_DIR = Path(__file__).resolve().parent.parent          # workshop/
 REPO_DIR = SESSION_DIR.parent
+NOTEBOOKS_DIR = REPO_DIR / 'notebooks'                          # Fabric workspace folder for notebooks
 SRC_DIR = SESSION_DIR / 'src'
 IMPORT_DIR = SESSION_DIR / 'import'
 BOOKLET_TEMPLATE = SESSION_DIR / 'booklet' / 'booklet.template.html'
@@ -114,7 +115,7 @@ def platform_file(item_dir, name, description):
     platform = {'$schema': PLATFORM_SCHEMA,
                 'metadata': {'type': 'Notebook', 'displayName': name, 'description': description},
                 'config': {'version': '2.0', 'logicalId': logical_id}}
-    path.write_text(json.dumps(platform, indent=2) + '\n', encoding='utf-8')
+    path.write_text(json.dumps(platform, indent=2), encoding='utf-8')     # Fabric writes no trailing newline
 
 
 def ipynb(cells):
@@ -172,7 +173,7 @@ def main():
         cells = parse_source(SRC_DIR / f'{name}.py')
         check_syntax(name, cells)
         notebooks[name] = cells
-        item_dir = REPO_DIR / f'{name}.Notebook'                             # one folder per Fabric item
+        item_dir = NOTEBOOKS_DIR / f'{name}.Notebook'                        # one folder per Fabric item
         item_dir.mkdir(parents=True, exist_ok=True)
         (item_dir / 'notebook-content.py').write_text(fabric_notebook_content(cells), encoding='utf-8')
         platform_file(item_dir, name, description)

@@ -108,7 +108,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <ul>
 <li>The Session 1 lab is complete: three lakehouses, four notebooks with data in bronze, silver and gold, the semantic model and the report. Run <code>pl_riverbend_medallion</code> once before the session so all tables are fresh.</li>
 <li>Your Fabric trial still has days left. Check under your profile picture, then <strong>Account manager</strong>. A trial lasts 60 days.</li>
-<li>You have the three notebook files <code>nb_common.ipynb</code>, <code>nb_generate_increment.ipynb</code> and <code>nb_cdf_explore.ipynb</code> from the session folder (<code>session2/import</code>).</li>
+<li>You have the three notebook files <code>nb_common.ipynb</code>, <code>nb_generate_increment.ipynb</code> and <code>nb_cdf_explore.ipynb</code> from the session folder (<code>workshop/import</code>).</li>
 </ul>
 <h3>Import the three new notebooks (before the session)</h3>
 <ol>
@@ -182,52 +182,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 
 <h3>2.2 Look inside nb_common</h3>
 <p>You imported <code>nb_common</code> before the session. Every other notebook loads it with one line, <code>%run nb_common</code>, so the helpers live in one place. You do not run it on its own. Open it and read Cell 2, the settings:</p>
-<div class="code"><button>Copy</button><pre><code># Cell 2: settings. Environment values come from the variable library, never from code.
-VARIABLE_LIBRARY = &#x27;vl_riverbend&#x27;    # the one name we must know up front: where the settings live
-
-# Used ONLY when the variable library is missing, so the workshop still runs. Same keys as the library.
-FALLBACK_SETTINGS = {
-    &#x27;bronze_lakehouse&#x27;: &#x27;lh_bronze&#x27;,
-    &#x27;silver_lakehouse&#x27;: &#x27;lh_silver&#x27;,
-    &#x27;gold_lakehouse&#x27;: &#x27;lh_gold&#x27;,
-    &#x27;landing_folder&#x27;: &#x27;Files/landing&#x27;,
-    &#x27;incremental_folder&#x27;: &#x27;Files/landing/incremental&#x27;,
-    &#x27;table_schema&#x27;: &#x27;dbo&#x27;,
-}
-
-# Fixed design names (the same in every environment), kept in one place.
-CONFIG_TABLE = &#x27;etl_config&#x27;          # what to load: one row per table
-WATERMARK_TABLE = &#x27;etl_watermark&#x27;    # where each table left off, per layer
-RUN_LOG_TABLE = &#x27;etl_run_log&#x27;        # one audit row per table per run
-INITIAL_BATCH_ID = &#x27;0000-initial&#x27;    # batch id of the Session 1 files; sorts before any date folder
-LOAD_TYPES = (&#x27;full&#x27;, &#x27;incremental&#x27;)
-LOAD_MODES = (&#x27;config&#x27;,) + LOAD_TYPES   # &#x27;config&#x27; = use each table&#x27;s load_type from etl_config
-WATERMARK_TS_FORMAT = &#x27;yyyy-MM-dd HH:mm:ss.SSSSSS&#x27;
-BATCH_FOLDER_PATTERN = re.compile(r&#x27;^\d{4}-\d{2}-\d{2}$&#x27;)    # batch folders are named YYYY-MM-DD
-SAFE_NAME_PATTERN = re.compile(r&#x27;^[a-z][a-z0-9_]*$&#x27;)         # table and column names we accept
-
-
-def load_settings():
-    &quot;&quot;&quot;Read environment settings from the variable library, falling back to defaults if it is missing.&quot;&quot;&quot;
-    settings = dict(FALLBACK_SETTINGS)                                   # start from the fallback values
-    try:
-        library = notebookutils.variableLibrary.getLibrary(VARIABLE_LIBRARY)   # open vl_riverbend
-        for key in settings:                                             # take every key the library defines
-            value = getattr(library, key, None)
-            if value not in (None, &#x27;&#x27;):
-                settings[key] = str(value)
-        logger.info(&#x27;Settings loaded from variable library %s&#x27;, VARIABLE_LIBRARY)
-    except Exception as exc:                                             # library missing or not enabled
-        logger.warning(&#x27;Variable library %s not available (%s). Using fallback settings.&#x27;, VARIABLE_LIBRARY, exc)
-    return settings
-
-
-SETTINGS = load_settings()
-WORKSPACE = notebookutils.runtime.context[&#x27;currentWorkspaceName&#x27;]      # read from the runtime, not typed in
-LAYER_LAKEHOUSE = {&#x27;bronze&#x27;: SETTINGS[&#x27;bronze_lakehouse&#x27;],
-                   &#x27;silver&#x27;: SETTINGS[&#x27;silver_lakehouse&#x27;],
-                   &#x27;gold&#x27;: SETTINGS[&#x27;gold_lakehouse&#x27;]}
-logger.info(&#x27;Workspace %s | lakehouses %s&#x27;, WORKSPACE, LAYER_LAKEHOUSE)</code></pre></div>
+{{code:nb_common:2}}
 <ul>
 <li><code>notebookutils.variableLibrary.getLibrary</code> reads <code>vl_riverbend</code>. If it is missing, the fallback values are used and a warning is logged.</li>
 <li>The workspace name comes from the runtime, so it is never typed.</li>
@@ -245,35 +200,7 @@ logger.info(&#x27;Workspace %s | lakehouses %s&#x27;, WORKSPACE, LAYER_LAKEHOUSE
 <p>Config is what <strong>you</strong> decide; the watermark is what the <strong>pipeline</strong> records. Keeping them in separate tables means nobody edits a watermark by accident.</p>
 <h3>3.1 They create themselves</h3>
 <p>There is nothing to run. The last cell of <code>nb_common</code> creates the three tables the first time any notebook loads it, and seeds <code>etl_config</code> with the four Session 1 tables:</p>
-<div class="code"><button>Copy</button><pre><code># Cell 7: create the control tables the first time (nothing happens once they exist).
-CONFIG_COLUMNS = (&#x27;table_name string, source_file string, business_key string, load_type string, &#x27;
-                  &#x27;load_order int, is_active boolean, description string&#x27;)
-CONFIG_SEED = [    # the starting rows; afterwards you edit the etl_config TABLE, not this list
-    (&#x27;members&#x27;,       &#x27;members.csv&#x27;,       &#x27;member_id&#x27;,       &#x27;incremental&#x27;, 1, True, &#x27;One row per member&#x27;),
-    (&#x27;events&#x27;,        &#x27;events.csv&#x27;,        &#x27;event_id&#x27;,        &#x27;incremental&#x27;, 1, True, &#x27;One row per event&#x27;),
-    (&#x27;registrations&#x27;, &#x27;registrations.csv&#x27;, &#x27;registration_id&#x27;, &#x27;incremental&#x27;, 2, True, &#x27;Who signed up for which event&#x27;),
-    (&#x27;dues_payments&#x27;, &#x27;dues_payments.csv&#x27;, &#x27;payment_id&#x27;,      &#x27;incremental&#x27;, 2, True, &#x27;Annual dues paid by members&#x27;),
-]
-WATERMARK_COLUMNS = &#x27;table_name string, layer string, watermark_value string, updated_at timestamp, run_id string&#x27;
-
-
-def ensure_control_tables():
-    &quot;&quot;&quot;Create etl_config (seeded), etl_watermark and etl_run_log in the bronze lakehouse if they are missing.&quot;&quot;&quot;
-    wanted = [(CONFIG_TABLE, lambda: spark.createDataFrame(CONFIG_SEED, CONFIG_COLUMNS)),
-              (WATERMARK_TABLE, lambda: spark.createDataFrame([], WATERMARK_COLUMNS)),
-              (RUN_LOG_TABLE, lambda: spark.createDataFrame([], RUN_LOG_SCHEMA))]
-    for table, build in wanted:
-        try:
-            if not table_exists(&#x27;bronze&#x27;, table):
-                write_table(build(), &#x27;bronze&#x27;, table, &#x27;overwrite&#x27;)
-                logger.info(&#x27;Created control table %s&#x27;, table)
-        except Exception as exc:
-            logger.error(&#x27;Could not create control table %s: %s&#x27;, table, exc)
-            raise
-
-
-ensure_control_tables()
-logger.info(&#x27;nb_common loaded&#x27;)</code></pre></div>
+{{code:nb_common:7}}
 <p>Two more things happen on their own, the first time silver runs incrementally:</p>
 <ul>
 <li>the change data feed is switched on for each silver table (Step 9 explains it);</li>
@@ -289,14 +216,7 @@ logger.info(&#x27;nb_common loaded&#x27;)</code></pre></div>
 <h2 id="step4">Step 4: The AMS sends a batch</h2>
 <p><strong>Purpose:</strong> create the first daily batch: new members, changed members and some bad rows. <strong>Time:</strong> 5 minutes.</p>
 <p>Open <code>nb_generate_increment</code>. The parameters cell at the top says what to send:</p>
-<div class="code"><button>Copy</button><pre><code>batch_date = &#x27;2026-11-15&#x27;       # one folder per batch; use a later date each time (stay within 2026)
-new_members = 30
-changed_members = 15
-new_events = 2
-registrations_per_event = 60
-changed_registrations = 10
-renewals = 40
-overwrite = False               # True = replace a batch folder that already exists</code></pre></div>
+{{code:nb_generate_increment:params}}
 <p>Leave the defaults and select <strong>Run all</strong>. The notebook reads the current silver data and the highest IDs in bronze, so new IDs never clash with old ones, then writes four CSV files into <code>Files/landing/incremental/2026-11-15/</code>.</p>
 <p><strong>You should see:</strong> the last cell prints what silver should report after loading. With the default parameters:</p>
 <div class="tw"><table><thead><tr><th>table</th><th>rows in file</th><th>duplicates</th><th>expect inserted</th><th>expect updated</th><th>expect rejected</th></tr></thead><tbody>
@@ -318,94 +238,22 @@ overwrite = False               # True = replace a batch folder that already exi
 <h3>5.1 Replace the cells</h3>
 <p>Open <code>nb_bronze_ingest</code>. Delete all its cells, then add these cells in order.</p>
 <p><strong>Parameters cell.</strong> Paste this, then open the cell's <strong>...</strong> menu and select <strong>Toggle parameter cell</strong>. A pipeline can now pass values in.</p>
-<div class="code"><button>Copy</button><pre><code>run_id = &#x27;manual&#x27;       # the pipeline passes @pipeline().RunId
-load_mode = &#x27;config&#x27;    # config = each table&#x27;s load_type in etl_config | full | incremental (override for this run)</code></pre></div>
+{{code:nb_bronze_ingest:params}}
 <p><strong>Shared helpers.</strong> A cell of its own, with only this line:</p>
-<div class="code"><button>Copy</button><pre><code>%run nb_common</code></pre></div>
+{{code:nb_bronze_ingest:run}}
 <p><strong>Cell 1: which files to read.</strong></p>
-<div class="code"><button>Copy</button><pre><code># Cell 1: decide which files to read for one table.
-RUN_ID = resolve_run_id(run_id)
-
-
-def list_batch_folders():
-    &quot;&quot;&quot;Batch folders under the incremental landing folder, oldest first (names are YYYY-MM-DD).&quot;&quot;&quot;
-    root = files_path(SETTINGS[&#x27;incremental_folder&#x27;])
-    if not path_exists(root):                                                 # no batch sent yet
-        return []
-    names = [e.name.strip(&#x27;/&#x27;) for e in notebookutils.fs.ls(root) if e.isDir]
-    return sorted(n for n in names if BATCH_FOLDER_PATTERN.match(n))           # ignore anything else
-
-
-def source_files(config_row, load_type, watermark):
-    &quot;&quot;&quot;Return (paths to read, batches covered). Full = every file; incremental = batches after the watermark.&quot;&quot;&quot;
-    batches = list_batch_folders()
-    if load_type == &#x27;incremental&#x27;:
-        batches = [b for b in batches if watermark is None or b &gt; watermark]   # only what we have not read yet
-    paths = []
-    if load_type == &#x27;full&#x27;:                                                   # full also re-reads the Session 1 file
-        initial = files_path(f&quot;{SETTINGS[&#x27;landing_folder&#x27;]}/{config_row[&#x27;source_file&#x27;]}&quot;)
-        paths += [initial] if path_exists(initial) else []
-    for batch in batches:                                                     # a batch may not contain every file
-        candidate = files_path(f&quot;{SETTINGS[&#x27;incremental_folder&#x27;]}/{batch}/{config_row[&#x27;source_file&#x27;]}&quot;)
-        paths += [candidate] if path_exists(candidate) else []
-    return paths, batches</code></pre></div>
+{{code:nb_bronze_ingest:1}}
 <p><strong>Cell 2: read and append.</strong> The same text-only read as Session 1, with one new audit column.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 2: read the files exactly as they arrived and add the audit columns.
-def read_raw(paths):
-    &quot;&quot;&quot;Read CSVs as text and add _ingested_at, _source_file and _batch_id.&quot;&quot;&quot;
-    batch_from_path = F.regexp_extract(F.col(&#x27;_source_file&#x27;), r&#x27;/(\d{4}-\d{2}-\d{2})/[^/]+$&#x27;, 1)
-    return (spark.read.format(&#x27;csv&#x27;)
-            .option(&#x27;header&#x27;, True)
-            .option(&#x27;inferSchema&#x27;, False)                                     # keep everything as text
-            .load(paths)
-            .withColumn(&#x27;_ingested_at&#x27;, F.current_timestamp())                # when did we load it?
-            .withColumn(&#x27;_source_file&#x27;, F.col(&#x27;_metadata.file_path&#x27;))         # which file did it come from?
-            .withColumn(&#x27;_batch_id&#x27;, F.when(batch_from_path == &#x27;&#x27;, F.lit(INITIAL_BATCH_ID)).otherwise(batch_from_path)))
-
-
-def ingest_to_bronze(config_row, load_type):
-    &quot;&quot;&quot;Load one table: append new batches (incremental) or rebuild from every file (full).&quot;&quot;&quot;
-    table, started = config_row[&#x27;table_name&#x27;], now_utc()
-    if load_type == &#x27;incremental&#x27; and not table_exists(&#x27;bronze&#x27;, table):    # very first load: nothing to append to
-        logger.info(&#x27;bronze.%s does not exist yet: first load runs in full&#x27;, table)
-        load_type = &#x27;full&#x27;
-    watermark = get_watermark(table, &#x27;bronze&#x27;)
-    paths, batches = source_files(config_row, load_type, watermark)
-    if not paths:                                                             # nothing new: skip, do not fail
-        log_run(RUN_ID, &#x27;bronze&#x27;, table, load_type, &#x27;skipped&#x27;, started, watermark_from=watermark,
-                watermark_to=watermark, message=&#x27;no new files&#x27;)
-        return
-    df = read_raw(paths).cache()                                              # read once, use for count and write
-    rows = df.count()
-    write_table(df, &#x27;bronze&#x27;, table, mode=&#x27;overwrite&#x27; if load_type == &#x27;full&#x27; else &#x27;append&#x27;)
-    df.unpersist()
-    new_watermark = max(batches) if batches else (watermark if load_type == &#x27;incremental&#x27; else INITIAL_BATCH_ID)
-    set_watermark(table, &#x27;bronze&#x27;, new_watermark, RUN_ID)                     # only after the write succeeded
-    log_run(RUN_ID, &#x27;bronze&#x27;, table, load_type, &#x27;succeeded&#x27;, started, rows_read=rows, rows_inserted=rows,
-            watermark_from=watermark, watermark_to=new_watermark, message=f&#x27;{len(paths)} file(s)&#x27;)</code></pre></div>
+{{code:nb_bronze_ingest:2}}
 <ul>
 <li><code>_metadata.file_path</code> replaces <code>input_file_name()</code>: it is the current way to get the source file, and it is not deprecated.</li>
 <li><code>_batch_id</code> comes from the folder name, so every bronze row says which batch it arrived in.</li>
 <li>The watermark is set <strong>after</strong> <code>write_table</code> succeeds. If the write fails, the next run reads the same folders again.</li>
 </ul>
 <p><strong>Cell 3: run every active table.</strong> The table list comes from <code>etl_config</code>, not from the code.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 3: run every active table in etl_config. One failure does not stop the others, but fails the run.
-failures = []
-for config_row in read_config():
-    load_type = resolve_load_type(config_row, load_mode)
-    try:
-        ingest_to_bronze(config_row, load_type)
-    except Exception as exc:
-        failures.append(config_row[&#x27;table_name&#x27;])
-        log_run(RUN_ID, &#x27;bronze&#x27;, config_row[&#x27;table_name&#x27;], load_type, &#x27;failed&#x27;, now_utc(), message=str(exc))
-
-show_run_log(RUN_ID)
-raise_if_failures(failures)</code></pre></div>
+{{code:nb_bronze_ingest:3}}
 <p><strong>Cell 4: rows per batch.</strong></p>
-<div class="code"><button>Copy</button><pre><code># Cell 4: look at what bronze holds now, rows per batch for each table.
-for table in [c[&#x27;table_name&#x27;] for c in read_config()]:
-    print(table)
-    display(read_table(&#x27;bronze&#x27;, table).groupBy(&#x27;_batch_id&#x27;).count().orderBy(&#x27;_batch_id&#x27;))</code></pre></div>
+{{code:nb_bronze_ingest:4}}
 <h3>5.2 Run it</h3>
 <p>Select <strong>Run all</strong>.</p>
 <p><strong>You should see:</strong> one run-log row per table with status <code>succeeded</code>, and per table a small table of rows per batch: the Session 1 rows (empty <code>_batch_id</code>) plus the new batch, for example 612 and 47 for members.</p>
@@ -431,218 +279,27 @@ for table in [c[&#x27;table_name&#x27;] for c in read_config()]:
 </ol>
 <h3>6.1 Replace the cells</h3>
 <p>Open <code>nb_silver_clean</code>, delete all its cells, and add these. Toggle the first one as the parameter cell, as in Step 5.</p>
-<div class="code"><button>Copy</button><pre><code>run_id = &#x27;manual&#x27;       # the pipeline passes @pipeline().RunId
-load_mode = &#x27;config&#x27;    # config = each table&#x27;s load_type in etl_config | full | incremental</code></pre></div>
-<div class="code"><button>Copy</button><pre><code>%run nb_common</code></pre></div>
+{{code:nb_silver_clean:params}}
+{{code:nb_silver_clean:run}}
 <p><strong>Cell 1: the Session 1 helpers</strong>, unchanged except that <code>bronze()</code> and <code>save_silver()</code> are gone.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 1: the Session 1 helper functions, unchanged.
-RUN_ID = resolve_run_id(run_id)
-AUDIT_COLUMNS = [&#x27;_ingested_at&#x27;, &#x27;_batch_id&#x27;]    # carried through cleaning to pick the newest row per key
-
-
-def parse_date(col_name):
-    &quot;&quot;&quot;Turn text like 2025-03-15 OR 15/03/2025 into a real date. Anything else becomes null.&quot;&quot;&quot;
-    c = F.trim(F.col(col_name))
-    return (F.when(c.rlike(r&#x27;^\d{4}-\d{2}-\d{2}$&#x27;), F.to_date(c, &#x27;yyyy-MM-dd&#x27;))
-             .when(c.rlike(r&#x27;^\d{2}/\d{2}/\d{4}$&#x27;), F.to_date(c, &#x27;dd/MM/yyyy&#x27;)))
-
-
-def standardize(col_name, mapping, default=&#x27;Unknown&#x27;):
-    &quot;&quot;&quot;Map many spellings to one clean value, e.g. &#x27;PROF&#x27; and &#x27;professional &#x27; -&gt; &#x27;Professional&#x27;.&quot;&quot;&quot;
-    key = F.lower(F.trim(F.col(col_name)))
-    expr = None
-    for raw_value, clean_value in mapping.items():
-        expr = F.when(key == raw_value, clean_value) if expr is None else expr.when(key == raw_value, clean_value)
-    return expr.otherwise(default)
-
-
-def to_number(col_name):
-    &quot;&quot;&quot;Text -&gt; decimal number; bad text becomes null instead of crashing.&quot;&quot;&quot;
-    return F.expr(f&#x27;try_cast(trim({col_name}) AS DOUBLE)&#x27;)</code></pre></div>
+{{code:nb_silver_clean:1}}
 <p><strong>Cell 2: the cleaning rules.</strong> Session 1 Cells 2 to 5, each now a function. The only addition is <code>*AUDIT_COLUMNS</code>, carried along to pick the newest row.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 2: the cleaning rules per table, the same rules as Session 1 Cells 2 to 5.
-def clean_members(raw):
-    &quot;&quot;&quot;Names, valid emails, real dates, four membership types, Active or Lapsed.&quot;&quot;&quot;
-    email = F.lower(F.trim(F.col(&#x27;email&#x27;)))
-    return raw.select(
-        F.upper(F.trim(&#x27;member_id&#x27;)).alias(&#x27;member_id&#x27;),
-        F.initcap(F.trim(&#x27;first_name&#x27;)).alias(&#x27;first_name&#x27;),
-        F.initcap(F.trim(&#x27;last_name&#x27;)).alias(&#x27;last_name&#x27;),
-        F.when(email.rlike(r&#x27;^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$&#x27;), email).alias(&#x27;email&#x27;),   # invalid -&gt; null
-        F.initcap(F.trim(&#x27;city&#x27;)).alias(&#x27;city&#x27;),
-        parse_date(&#x27;join_date&#x27;).alias(&#x27;join_date&#x27;),
-        standardize(&#x27;membership_type&#x27;, {&#x27;student&#x27;: &#x27;Student&#x27;, &#x27;professional&#x27;: &#x27;Professional&#x27;, &#x27;prof&#x27;: &#x27;Professional&#x27;,
-                                        &#x27;corporate&#x27;: &#x27;Corporate&#x27;, &#x27;retired&#x27;: &#x27;Retired&#x27;}).alias(&#x27;membership_type&#x27;),
-        standardize(&#x27;status&#x27;, {&#x27;active&#x27;: &#x27;Active&#x27;, &#x27;lapsed&#x27;: &#x27;Lapsed&#x27;}).alias(&#x27;member_status&#x27;),
-        *AUDIT_COLUMNS)
-
-
-def clean_events(raw):
-    &quot;&quot;&quot;Event types in Title Case, real dates, numeric prices.&quot;&quot;&quot;
-    return raw.select(
-        F.upper(F.trim(&#x27;event_id&#x27;)).alias(&#x27;event_id&#x27;),
-        F.trim(&#x27;event_name&#x27;).alias(&#x27;event_name&#x27;),
-        F.initcap(F.trim(&#x27;event_type&#x27;)).alias(&#x27;event_type&#x27;),
-        parse_date(&#x27;event_date&#x27;).alias(&#x27;event_date&#x27;),
-        F.trim(&#x27;location&#x27;).alias(&#x27;location&#x27;),
-        to_number(&#x27;member_price&#x27;).alias(&#x27;member_price&#x27;),
-        *AUDIT_COLUMNS)
-
-
-def clean_registrations(raw):
-    &quot;&quot;&quot;Standard status words, real dates, numeric amounts.&quot;&quot;&quot;
-    return raw.select(
-        F.trim(&#x27;registration_id&#x27;).alias(&#x27;registration_id&#x27;),
-        F.upper(F.trim(&#x27;member_id&#x27;)).alias(&#x27;member_id&#x27;),
-        F.upper(F.trim(&#x27;event_id&#x27;)).alias(&#x27;event_id&#x27;),
-        parse_date(&#x27;registration_date&#x27;).alias(&#x27;registration_date&#x27;),
-        standardize(&#x27;status&#x27;, {&#x27;registered&#x27;: &#x27;Registered&#x27;, &#x27;attended&#x27;: &#x27;Attended&#x27;, &#x27;no show&#x27;: &#x27;No Show&#x27;,
-                               &#x27;no-show&#x27;: &#x27;No Show&#x27;, &#x27;cancelled&#x27;: &#x27;Cancelled&#x27;, &#x27;canceled&#x27;: &#x27;Cancelled&#x27;}).alias(&#x27;status&#x27;),
-        to_number(&#x27;amount_paid&#x27;).alias(&#x27;amount_paid&#x27;),
-        *AUDIT_COLUMNS)
-
-
-def clean_dues_payments(raw):
-    &quot;&quot;&quot;Standard payment type and method, real dates, numeric amounts.&quot;&quot;&quot;
-    return raw.select(
-        F.trim(&#x27;payment_id&#x27;).alias(&#x27;payment_id&#x27;),
-        F.upper(F.trim(&#x27;member_id&#x27;)).alias(&#x27;member_id&#x27;),
-        parse_date(&#x27;payment_date&#x27;).alias(&#x27;payment_date&#x27;),
-        standardize(&#x27;payment_type&#x27;, {&#x27;new join&#x27;: &#x27;New Join&#x27;, &#x27;renewal&#x27;: &#x27;Renewal&#x27;}).alias(&#x27;payment_type&#x27;),
-        to_number(&#x27;amount&#x27;).alias(&#x27;amount&#x27;),
-        standardize(&#x27;payment_method&#x27;, {&#x27;card&#x27;: &#x27;Card&#x27;, &#x27;credit card&#x27;: &#x27;Card&#x27;, &#x27;ach&#x27;: &#x27;ACH&#x27;,
-                                       &#x27;check&#x27;: &#x27;Check&#x27;, &#x27;cheque&#x27;: &#x27;Check&#x27;}).alias(&#x27;payment_method&#x27;),
-        *AUDIT_COLUMNS)</code></pre></div>
+{{code:nb_silver_clean:2}}
 <p><strong>Cell 3: the quarantine rules</strong>, and the two maps that say how each table is cleaned and checked.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 3: the quarantine rules (referential integrity), the same rules as Session 1 Cells 4 and 5.
-def known(table, key, flag):
-    &quot;&quot;&quot;Keys that exist in a silver table right now, with a True flag column.&quot;&quot;&quot;
-    return read_table(&#x27;silver&#x27;, table).select(key, F.lit(True).alias(flag))
-
-
-def check_registrations(regs):
-    &quot;&quot;&quot;Add reject_reason: missing or unknown member, unknown event, bad amount, bad date.&quot;&quot;&quot;
-    return (regs
-        .join(known(&#x27;members&#x27;, &#x27;member_id&#x27;, &#x27;_member_ok&#x27;), &#x27;member_id&#x27;, &#x27;left&#x27;)
-        .join(known(&#x27;events&#x27;, &#x27;event_id&#x27;, &#x27;_event_ok&#x27;), &#x27;event_id&#x27;, &#x27;left&#x27;)
-        .withColumn(&#x27;reject_reason&#x27;,
-            F.when(F.col(&#x27;member_id&#x27;).isNull(), &#x27;missing_member&#x27;)
-             .when(F.col(&#x27;_member_ok&#x27;).isNull(), &#x27;unknown_member&#x27;)
-             .when(F.col(&#x27;_event_ok&#x27;).isNull(), &#x27;unknown_event&#x27;)
-             .when(F.col(&#x27;amount_paid&#x27;).isNull() | (F.col(&#x27;amount_paid&#x27;) &lt; 0), &#x27;invalid_amount&#x27;)
-             .when(F.col(&#x27;registration_date&#x27;).isNull(), &#x27;invalid_date&#x27;))
-        .drop(&#x27;_member_ok&#x27;, &#x27;_event_ok&#x27;))
-
-
-def check_dues_payments(pays):
-    &quot;&quot;&quot;Add reject_reason: missing or unknown member, bad amount, bad date.&quot;&quot;&quot;
-    return (pays
-        .join(known(&#x27;members&#x27;, &#x27;member_id&#x27;, &#x27;_member_ok&#x27;), &#x27;member_id&#x27;, &#x27;left&#x27;)
-        .withColumn(&#x27;reject_reason&#x27;,
-            F.when(F.col(&#x27;member_id&#x27;).isNull(), &#x27;missing_member&#x27;)
-             .when(F.col(&#x27;_member_ok&#x27;).isNull(), &#x27;unknown_member&#x27;)
-             .when(F.col(&#x27;amount&#x27;).isNull() | (F.col(&#x27;amount&#x27;) &lt;= 0), &#x27;invalid_amount&#x27;)
-             .when(F.col(&#x27;payment_date&#x27;).isNull(), &#x27;invalid_date&#x27;))
-        .drop(&#x27;_member_ok&#x27;))
-
-
-# The metadata in etl_config says WHICH tables to load; these maps say HOW each one is cleaned and checked.
-CLEANERS = {&#x27;members&#x27;: clean_members, &#x27;events&#x27;: clean_events,
-            &#x27;registrations&#x27;: clean_registrations, &#x27;dues_payments&#x27;: clean_dues_payments}
-CHECKS = {&#x27;registrations&#x27;: check_registrations, &#x27;dues_payments&#x27;: check_dues_payments}</code></pre></div>
+{{code:nb_silver_clean:3}}
 <p><strong>Cell 4: process one table.</strong> This is the heart of the session.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 4: process one table: read new rows, clean, keep newest per key, check, then MERGE or overwrite.
-def save_rejects(rejected, table, key, valid, load_type):
-    &quot;&quot;&quot;Keep &lt;table&gt;_rejected current: overwrite (full) or upsert new rejects and clear fixed ones (incremental).&quot;&quot;&quot;
-    reject_table = f&#x27;{table}_rejected&#x27;
-    if load_type == &#x27;full&#x27; or not table_exists(&#x27;silver&#x27;, reject_table):
-        write_table(rejected, &#x27;silver&#x27;, reject_table, &#x27;overwrite&#x27;)
-        return
-    merge_upsert(rejected, &#x27;silver&#x27;, reject_table, key, only_when_changed=False)
-    delete_matching_keys(valid, &#x27;silver&#x27;, reject_table, key)                  # fixed rows leave the quarantine
-
-
-def process_table(config_row, load_type):
-    &quot;&quot;&quot;Clean one table and load it into silver. Returns nothing; results go to etl_run_log.&quot;&quot;&quot;
-    table, key, started = config_row[&#x27;table_name&#x27;], config_row[&#x27;business_key&#x27;], now_utc()
-    if table not in CLEANERS:                                                 # metadata without rules: stop clearly
-        raise ValueError(f&quot;No cleaning rules for &#x27;{table}&#x27;. Add a clean_{table} function to CLEANERS.&quot;)
-    if load_type == &#x27;incremental&#x27; and not table_exists(&#x27;silver&#x27;, table):    # very first load: nothing to merge into
-        logger.info(&#x27;silver.%s does not exist yet: first load runs in full&#x27;, table)
-        load_type = &#x27;full&#x27;
-    raw = read_table(&#x27;bronze&#x27;, table)
-    if &#x27;_batch_id&#x27; not in raw.columns:                                        # bronze not yet loaded by Session 2 code
-        raw = raw.withColumn(&#x27;_batch_id&#x27;, F.lit(None).cast(&#x27;string&#x27;))
-    watermark = get_watermark(table, &#x27;silver&#x27;)
-    if load_type == &#x27;incremental&#x27;:
-        if not cdf_enabled(&#x27;silver&#x27;, table):                                  # record every change from now on
-            enable_cdf(&#x27;silver&#x27;, table)
-            logger.info(&#x27;silver.%s: change data feed switched on&#x27;, table)
-        if watermark is None:                                                 # first incremental run after Session 1:
-            watermark = (raw.filter(F.col(&#x27;_batch_id&#x27;).isNull() | (F.col(&#x27;_batch_id&#x27;) == INITIAL_BATCH_ID))
-                         .agg(F.date_format(F.max(&#x27;_ingested_at&#x27;), WATERMARK_TS_FORMAT)).first()[0])
-            logger.info(&#x27;silver.%s: Session 1 rows count as already loaded (up to %s)&#x27;, table, watermark)
-    if load_type == &#x27;incremental&#x27; and watermark:
-        raw = raw.filter(F.col(&#x27;_ingested_at&#x27;) &gt; F.to_timestamp(F.lit(watermark)))   # only rows we have not seen
-    rows_read = raw.count()
-    if rows_read == 0:
-        log_run(RUN_ID, &#x27;silver&#x27;, table, load_type, &#x27;skipped&#x27;, started, watermark_from=watermark,
-                watermark_to=watermark, message=&#x27;no new bronze rows&#x27;)
-        return
-    new_watermark = raw.agg(F.date_format(F.max(&#x27;_ingested_at&#x27;), WATERMARK_TS_FORMAT)).first()[0]
-
-    newest = latest_per_key(CLEANERS[table](raw), key, [&#x27;_batch_id&#x27;, &#x27;_ingested_at&#x27;])   # one row per key
-    checked = CHECKS[table](newest) if table in CHECKS else newest.withColumn(&#x27;reject_reason&#x27;, F.lit(None).cast(&#x27;string&#x27;))
-    checked = checked.withColumn(&#x27;_silver_loaded_at&#x27;, F.current_timestamp()).drop(*AUDIT_COLUMNS).cache()
-    valid = checked.filter(F.col(&#x27;reject_reason&#x27;).isNull()).drop(&#x27;reject_reason&#x27;)
-    rejected = checked.filter(F.col(&#x27;reject_reason&#x27;).isNotNull())
-    rows_valid, rows_rejected = valid.count(), rejected.count()
-
-    if load_type == &#x27;full&#x27;:
-        write_table(valid, &#x27;silver&#x27;, table, &#x27;overwrite&#x27;)                      # Session 1 behaviour
-        enable_cdf(&#x27;silver&#x27;, table)                                           # keep CDF on after a rebuild
-        inserted, updated = rows_valid, 0
-    else:
-        inserted, updated = merge_upsert(valid, &#x27;silver&#x27;, table, key)         # insert new keys, update changed
-    if table in CHECKS:
-        save_rejects(rejected, table, key, valid, load_type)
-    checked.unpersist()
-
-    set_watermark(table, &#x27;silver&#x27;, new_watermark, RUN_ID)                     # only after the writes succeeded
-    log_run(RUN_ID, &#x27;silver&#x27;, table, load_type, &#x27;succeeded&#x27;, started, rows_read=rows_read,
-            rows_duplicate=rows_read - rows_valid - rows_rejected, rows_inserted=inserted, rows_updated=updated,
-            rows_rejected=rows_rejected, watermark_from=watermark, watermark_to=new_watermark,
-            message=f&#x27;{rows_valid - inserted - updated} unchanged&#x27;)</code></pre></div>
+{{code:nb_silver_clean:4}}
 <ul>
 <li><code>merge_upsert</code> (in <code>nb_common</code>) updates a row only if a business column really changed. Re-running a batch writes nothing, and the change data feed records only real changes.</li>
 <li>Rejects stay current: new rejects are added, and a key that is now valid leaves the reject table.</li>
 <li>With <code>full</code>, silver is rebuilt from all of bronze, newest row per key. Full and incremental must give the <strong>same</strong> silver; Step 10 proves it.</li>
 </ul>
 <p><strong>Cell 5: run every active table</strong>, in <code>load_order</code>: members and events before registrations and dues, so a new member's first registration is not rejected as unknown.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 5: run every active table in load order (members and events before registrations and dues).
-failures = []
-for config_row in read_config():
-    load_type = resolve_load_type(config_row, load_mode)
-    try:
-        process_table(config_row, load_type)
-    except Exception as exc:
-        failures.append(config_row[&#x27;table_name&#x27;])
-        log_run(RUN_ID, &#x27;silver&#x27;, config_row[&#x27;table_name&#x27;], load_type, &#x27;failed&#x27;, now_utc(), message=str(exc))
-
-show_run_log(RUN_ID)
-raise_if_failures(failures)</code></pre></div>
+{{code:nb_silver_clean:5}}
 <p><strong>Cell 6: data quality for this run.</strong> Session 1 reconciled bronze against silver. With incremental loads, every row read is accounted for as duplicate, inserted, updated, unchanged or rejected.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 6: data quality for this run. Every row read is accounted for: duplicate, inserted, updated, unchanged or rejected.
-display(read_table(&#x27;bronze&#x27;, RUN_LOG_TABLE)
-        .filter((F.col(&#x27;run_id&#x27;) == RUN_ID) &amp; (F.col(&#x27;layer&#x27;) == &#x27;silver&#x27;))
-        .withColumn(&#x27;rows_unchanged&#x27;, F.col(&#x27;rows_read&#x27;) - F.col(&#x27;rows_duplicate&#x27;) - F.col(&#x27;rows_inserted&#x27;)
-                    - F.col(&#x27;rows_updated&#x27;) - F.col(&#x27;rows_rejected&#x27;))
-        .select(&#x27;table_name&#x27;, &#x27;load_type&#x27;, &#x27;status&#x27;, &#x27;rows_read&#x27;, &#x27;rows_duplicate&#x27;, &#x27;rows_inserted&#x27;,
-                &#x27;rows_updated&#x27;, &#x27;rows_unchanged&#x27;, &#x27;rows_rejected&#x27;))</code></pre></div>
+{{code:nb_silver_clean:6}}
 <p><strong>Cell 7: why were rows rejected?</strong> Unchanged from Session 1.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 7: why were rows rejected? (unchanged from Session 1)
-display(read_table(&#x27;silver&#x27;, &#x27;registrations_rejected&#x27;).groupBy(&#x27;reject_reason&#x27;).count().orderBy(F.desc(&#x27;count&#x27;)))
-display(read_table(&#x27;silver&#x27;, &#x27;dues_payments_rejected&#x27;).groupBy(&#x27;reject_reason&#x27;).count().orderBy(F.desc(&#x27;count&#x27;)))</code></pre></div>
+{{code:nb_silver_clean:7}}
 <h3>6.2 Run it</h3>
 <p>Select <strong>Run all</strong>.</p>
 <p><strong>You should see</strong> in Cell 6 the numbers that the generator predicted in Step 4:</p>
@@ -669,63 +326,19 @@ display(read_table(&#x27;silver&#x27;, &#x27;dues_payments_rejected&#x27;).group
 <ol>
 <li>Add a new cell <strong>at the top</strong> with this, and toggle it as the parameter cell:</li>
 </ol>
-<div class="code"><button>Copy</button><pre><code>run_id = &#x27;manual&#x27;       # the pipeline passes @pipeline().RunId</code></pre></div>
+{{code:nb_gold_model:params}}
 <ol start="2">
 <li>Add a cell below it with only:</li>
 </ol>
-<div class="code"><button>Copy</button><pre><code>%run nb_common</code></pre></div>
+{{code:nb_gold_model:run}}
 <ol start="3">
 <li>Replace <strong>Cell 1</strong> (setup) with this. The helper names <code>silver()</code> and <code>save_gold()</code> stay the same, so Cells 2, 3 and 5 to 8 need no change.</li>
 </ol>
-<div class="code"><button>Copy</button><pre><code># Cell 1: setup. Same helper names as Session 1, so Cells 2 to 8 do not change.
-from pyspark.sql.window import Window
-
-RUN_ID = resolve_run_id(run_id)
-
-
-def silver(table_name):
-    &quot;&quot;&quot;Read a silver table (lakehouse name from the variable library).&quot;&quot;&quot;
-    return read_table(&#x27;silver&#x27;, table_name)
-
-
-def save_gold(df, table_name):
-    &quot;&quot;&quot;Rebuild a gold table, print its row count and log it.&quot;&quot;&quot;
-    started = now_utc()
-    try:
-        write_table(df, &#x27;gold&#x27;, table_name, &#x27;overwrite&#x27;)
-        n = read_table(&#x27;gold&#x27;, table_name).count()
-        print(f&#x27;lh_gold: {table_name:24s} {n:&gt;7,} rows&#x27;)
-        log_run(RUN_ID, &#x27;gold&#x27;, table_name, &#x27;full&#x27;, &#x27;succeeded&#x27;, started, rows_inserted=n)
-    except Exception as exc:
-        log_run(RUN_ID, &#x27;gold&#x27;, table_name, &#x27;full&#x27;, &#x27;failed&#x27;, started, message=str(exc))
-        raise
-
-
-def date_key(col_name):
-    &quot;&quot;&quot;2025-03-15 -&gt; 20250315 (an easy, sortable key for the date table).&quot;&quot;&quot;
-    return F.date_format(F.col(col_name), &#x27;yyyyMMdd&#x27;).cast(&#x27;int&#x27;)</code></pre></div>
+{{code:nb_gold_model:1}}
 <ol start="4">
 <li>Replace <strong>Cell 4</strong> (dim_date). The range now comes from the data: the first and last year that appear in any date column, and always the current year.</li>
 </ol>
-<div class="code"><button>Copy</button><pre><code># Cell 4: dim_date. The range now comes from the data: 1 January of the first year to 31 December of the last.
-date_columns = [(&#x27;members&#x27;, &#x27;join_date&#x27;), (&#x27;events&#x27;, &#x27;event_date&#x27;),
-                (&#x27;registrations&#x27;, &#x27;registration_date&#x27;), (&#x27;dues_payments&#x27;, &#x27;payment_date&#x27;)]
-bounds = [silver(t).agg(F.min(c).alias(&#x27;lo&#x27;), F.max(c).alias(&#x27;hi&#x27;)).first() for t, c in date_columns]
-first_year = min(b[&#x27;lo&#x27;].year for b in bounds if b[&#x27;lo&#x27;])
-last_year = max([b[&#x27;hi&#x27;].year for b in bounds if b[&#x27;hi&#x27;]] + [now_utc().year])   # always cover the current year
-
-dim_date = (spark.sql(f&quot;SELECT explode(sequence(to_date(&#x27;{first_year}-01-01&#x27;), to_date(&#x27;{last_year}-12-31&#x27;), interval 1 day)) AS date&quot;)
-    .select(
-        date_key(&#x27;date&#x27;).alias(&#x27;date_key&#x27;),
-        &#x27;date&#x27;,
-        F.year(&#x27;date&#x27;).alias(&#x27;year&#x27;),
-        F.quarter(&#x27;date&#x27;).alias(&#x27;quarter&#x27;),
-        F.month(&#x27;date&#x27;).alias(&#x27;month_number&#x27;),
-        F.date_format(&#x27;date&#x27;, &#x27;MMMM&#x27;).alias(&#x27;month_name&#x27;),
-        F.date_format(&#x27;date&#x27;, &#x27;yyyy-MM&#x27;).alias(&#x27;year_month&#x27;),
-        F.date_format(&#x27;date&#x27;, &#x27;EEEE&#x27;).alias(&#x27;day_name&#x27;),
-        F.dayofweek(&#x27;date&#x27;).isin(1, 7).alias(&#x27;is_weekend&#x27;)))
-save_gold(dim_date, &#x27;dim_date&#x27;)</code></pre></div>
+{{code:nb_gold_model:4}}
 <p>Select <strong>Run all</strong>.</p>
 <p><strong>You should see:</strong> <code>lh_gold: dim_member 630 rows</code> and <code>dim_event 22 rows</code>. <code>dim_date</code> still has 2,922 rows, because the data runs from 2019 to 2026.</p>
 <h3>7.2 Check the report</h3>
@@ -782,46 +395,17 @@ save_gold(dim_date, &#x27;dim_date&#x27;)</code></pre></div>
 <p>Every change row also carries <code>_commit_version</code> (which write) and <code>_commit_timestamp</code> (when). Open <code>nb_cdf_explore</code> and run it cell by cell.</p>
 <p><strong>Cells 1 and 2</strong> show the table's history, one row per write, and find the version where CDF was switched on.</p>
 <p><strong>Cell 3: read the change feed.</strong> Two options do it: <code>readChangeFeed</code> and a starting version.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 3: read the change feed: how many inserts and updates did each write make?
-changes = (spark.read.format(&#x27;delta&#x27;)
-           .option(&#x27;readChangeFeed&#x27;, &#x27;true&#x27;)               # ask for the changes, not the current rows
-           .option(&#x27;startingVersion&#x27;, CDF_START)           # from this version onward
-           .load(table_path(&#x27;silver&#x27;, table_to_explore)))
-display(changes.groupBy(&#x27;_commit_version&#x27;, &#x27;_change_type&#x27;).count().orderBy(&#x27;_commit_version&#x27;, &#x27;_change_type&#x27;))</code></pre></div>
+{{code:nb_cdf_explore:3}}
 <p><strong>You should see:</strong> for the first MERGE version, 30 <code>insert</code> rows plus 15 <code>update_preimage</code> and 15 <code>update_postimage</code> rows.</p>
 <p><strong>Cell 4: before and after, side by side.</strong></p>
-<div class="code"><button>Copy</button><pre><code># Cell 4: before and after, side by side, for every updated row.
-before = changes.filter(F.col(&#x27;_change_type&#x27;) == &#x27;update_preimage&#x27;)
-after = changes.filter(F.col(&#x27;_change_type&#x27;) == &#x27;update_postimage&#x27;)
-business_columns = [c for c in before.columns if not c.startswith(&#x27;_&#x27;) and c != key_column]
-side_by_side = (before.alias(&#x27;b&#x27;)
-    .join(after.alias(&#x27;a&#x27;), [key_column, &#x27;_commit_version&#x27;])
-    .select(key_column, &#x27;_commit_version&#x27;,
-            *[F.concat_ws(&#x27; -&gt; &#x27;, F.col(f&#x27;b.{c}&#x27;).cast(&#x27;string&#x27;), F.col(f&#x27;a.{c}&#x27;).cast(&#x27;string&#x27;)).alias(c)
-              for c in business_columns]))
-display(side_by_side.orderBy(&#x27;_commit_version&#x27;, key_column))</code></pre></div>
+{{code:nb_cdf_explore:4}}
 <p><strong>You should see:</strong> 15 members per batch, with columns like <code>member_status: Active -&gt; Lapsed</code>. This is the question auditors and analysts ask: <em>what exactly changed, and when?</em></p>
 <p><strong>Cell 5</strong> reads only the latest write: the way a downstream step reads "just what is new".</p>
 <p><strong>Cell 6: time travel.</strong> The table exactly as it was at an earlier version.</p>
-<div class="code"><button>Copy</button><pre><code># Cell 6: time travel: the table as it was before the incremental loads, compared with now.
-before_batches = (spark.read.format(&#x27;delta&#x27;)
-                  .option(&#x27;versionAsOf&#x27;, cdf_on_version)    # the table exactly as it was at that version
-                  .load(table_path(&#x27;silver&#x27;, table_to_explore)))
-print(f&#x27;silver.{table_to_explore}: {before_batches.count():,} rows at version {cdf_on_version}, &#x27;
-      f&#x27;{read_table(&quot;silver&quot;, table_to_explore).count():,} rows now (version {latest_version}).&#x27;)</code></pre></div>
+{{code:nb_cdf_explore:6}}
 <h3>9.1 The overwrite trap</h3>
 <p>Why did we replace overwrite with MERGE? Cell 7 copies <code>silver.members</code> into a scratch table, switches CDF on, then overwrites it with <strong>the same rows</strong>:</p>
-<div class="code"><button>Copy</button><pre><code># Cell 7: the overwrite trap, on a scratch copy (your real tables are not touched).
-SCRATCH = &#x27;zz_cdf_overwrite_demo&#x27;
-try:
-    write_table(read_table(&#x27;silver&#x27;, &#x27;members&#x27;), &#x27;silver&#x27;, SCRATCH, &#x27;overwrite&#x27;)
-    enable_cdf(&#x27;silver&#x27;, SCRATCH)
-    write_table(read_table(&#x27;silver&#x27;, &#x27;members&#x27;), &#x27;silver&#x27;, SCRATCH, &#x27;overwrite&#x27;)    # same rows, rewritten
-    display(spark.read.format(&#x27;delta&#x27;).option(&#x27;readChangeFeed&#x27;, &#x27;true&#x27;).option(&#x27;startingVersion&#x27;, 2)
-            .load(table_path(&#x27;silver&#x27;, SCRATCH)).groupBy(&#x27;_change_type&#x27;).count())
-finally:
-    notebookutils.fs.rm(table_path(&#x27;silver&#x27;, SCRATCH), True)                         # always clean up
-    logger.info(&#x27;Scratch table %s removed&#x27;, SCRATCH)</code></pre></div>
+{{code:nb_cdf_explore:7}}
 <p><strong>You should see:</strong> one <code>delete</code> and one <code>insert</code> row for every member, although nothing changed. With overwrite, the change feed is noise. With MERGE and "update only when changed", it is the truth.</p>
 <h3>9.2 Two catches to remember</h3>
 <ul>

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "pl_riverbend_medallion",
+    "description": "Riverbend medallion: bronze, silver, gold. load_mode = config | full | incremental."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "704909de-7f29-40e8-b1f7-9a25d8d12e5f"
+  }
+}
