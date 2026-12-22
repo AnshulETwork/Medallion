@@ -54,7 +54,7 @@ key_column = 'member_id'        # its business key
 require_tables('silver', [table_to_explore])                              # stop clearly if the table is missing
 PATH = table_path('silver', table_to_explore)                             # OneLake path of the silver table
 history = DeltaTable.forPath(spark, PATH).history()                       # every write, newest first
-display(history.select('version', 'timestamp', 'operation', 'operationMetrics').orderBy('version'))
+display(history.select('version', 'timestamp', 'operation', 'operationMetrics').orderBy('version'))  # version, time, operation (WRITE, MERGE ...), row counts
 
 # METADATA ********************
 
@@ -82,11 +82,11 @@ print(f'CDF switched on at version {cdf_on}; changes recorded in versions {cdf_o
 # CELL ********************
 
 # Cell 3: read the change feed: how many inserts and updates did each write make?
-changes = (spark.read.format('delta')
+changes = (spark.read.format('delta')                                     # read the silver table ...
            .option('readChangeFeed', 'true')                              # ask for the changes, not the current rows
            .option('startingVersion', cdf_on + 1)                         # from the first write after CDF was on
-           .load(PATH))
-display(changes.groupBy('_commit_version', '_change_type').count().orderBy('_commit_version', '_change_type'))
+           .load(PATH))                                                   # ... from its OneLake path
+display(changes.groupBy('_commit_version', '_change_type').count().orderBy('_commit_version', '_change_type'))  # inserts and updates per write
 
 # METADATA ********************
 
@@ -101,12 +101,12 @@ display(changes.groupBy('_commit_version', '_change_type').count().orderBy('_com
 before = changes.filter("_change_type = 'update_preimage'")               # the row before the update
 after = changes.filter("_change_type = 'update_postimage'")               # the same row after the update
 columns = [c for c in before.columns if not c.startswith('_') and c != key_column]   # business columns only
-side_by_side = (before.alias('b')
+side_by_side = (before.alias('b')                                         # b = before, a = after
     .join(after.alias('a'), [key_column, '_commit_version'])              # pair them: same key, same write
-    .select(key_column, '_commit_version',
-            *[F.concat_ws(' -> ', F.col(f'b.{c}').cast('string'), F.col(f'a.{c}').cast('string')).alias(c)
+    .select(key_column, '_commit_version',                                # key and write number first ...
+            *[F.concat_ws(' -> ', F.col(f'b.{c}').cast('string'), F.col(f'a.{c}').cast('string')).alias(c)  # ... then one "old -> new" column per business column
               for c in columns]))                                         # each cell shows old -> new
-display(side_by_side.orderBy('_commit_version', key_column))
+display(side_by_side.orderBy('_commit_version', key_column))              # sorted by write, then key
 
 # METADATA ********************
 
@@ -118,8 +118,8 @@ display(side_by_side.orderBy('_commit_version', key_column))
 # CELL ********************
 
 # Cell 5: only the latest write. This is how a downstream step reads "just what is new".
-latest_changes = spark.read.format('delta').option('readChangeFeed', 'true').option('startingVersion', latest).load(PATH)
-display(latest_changes.groupBy('_change_type').count())
+latest_changes = spark.read.format('delta').option('readChangeFeed', 'true').option('startingVersion', latest).load(PATH)  # changes of the newest version only
+display(latest_changes.groupBy('_change_type').count())                   # how many of each change type
 
 # METADATA ********************
 
@@ -152,12 +152,12 @@ print(f'silver.{table_to_explore}: {old_rows:,} rows at version {cdf_on}, {new_r
 # CELL ********************
 
 # Cell 7: the overwrite trap, on a scratch copy (your real tables are not touched).
-SCRATCH = 'zz_cdf_overwrite_demo'
+SCRATCH = 'zz_cdf_overwrite_demo'                                         # temporary table, deleted at the end
 try:
     write_table(read_table('silver', 'members'), 'silver', SCRATCH)       # version 0: the copy
     enable_cdf('silver', SCRATCH)                                         # version 1: CDF on
     write_table(read_table('silver', 'members'), 'silver', SCRATCH)       # version 2: same rows, overwritten
-    trap = spark.read.format('delta').option('readChangeFeed', 'true').option('startingVersion', 2)
+    trap = spark.read.format('delta').option('readChangeFeed', 'true').option('startingVersion', 2)  # changes from version 2 (the overwrite)
     display(trap.load(table_path('silver', SCRATCH)).groupBy('_change_type').count())   # every row "changed"
 finally:
     notebookutils.fs.rm(table_path('silver', SCRATCH), True)              # always delete the scratch table

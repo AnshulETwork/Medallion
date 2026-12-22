@@ -86,24 +86,24 @@ def clean_members(raw):
     return raw.select(
         F.upper(F.trim('member_id')).alias('member_id'),         # m00012 -> M00012
         F.initcap(F.trim('first_name')).alias('first_name'),     # PRIYA -> Priya
-        F.initcap(F.trim('last_name')).alias('last_name'),
+        F.initcap(F.trim('last_name')).alias('last_name'),                # SHARMA -> Sharma
         F.when(email.rlike(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$'), email).alias('email'),   # invalid -> null
-        F.initcap(F.trim('city')).alias('city'),
+        F.initcap(F.trim('city')).alias('city'),                          # pune -> Pune
         parse_date('join_date').alias('join_date'),              # text -> real date
-        standardize('membership_type', {'student': 'Student', 'professional': 'Professional', 'prof': 'Professional',
+        standardize('membership_type', {'student': 'Student', 'professional': 'Professional', 'prof': 'Professional',  # many spellings -> one of four types
                                         'corporate': 'Corporate', 'retired': 'Retired'}).alias('membership_type'),
-        standardize('status', {'active': 'Active', 'lapsed': 'Lapsed'}).alias('member_status'),
+        standardize('status', {'active': 'Active', 'lapsed': 'Lapsed'}).alias('member_status'),  # source column status -> member_status
         *AUDIT_COLUMNS)                                          # keep _ingested_at and _batch_id
 
 
 def clean_events(raw):
     """Event types in Title Case, real dates, numeric prices."""
     return raw.select(
-        F.upper(F.trim('event_id')).alias('event_id'),
-        F.trim('event_name').alias('event_name'),
+        F.upper(F.trim('event_id')).alias('event_id'),                    # e012 -> E012
+        F.trim('event_name').alias('event_name'),                         # remove spaces only
         F.initcap(F.trim('event_type')).alias('event_type'),     # workshop -> Workshop
-        parse_date('event_date').alias('event_date'),
-        F.trim('location').alias('location'),
+        parse_date('event_date').alias('event_date'),                     # text -> real date
+        F.trim('location').alias('location'),                             # remove spaces only
         to_number('member_price').alias('member_price'),         # text -> number
         *AUDIT_COLUMNS)
 
@@ -111,25 +111,25 @@ def clean_events(raw):
 def clean_registrations(raw):
     """Standard status words, real dates, numeric amounts."""
     return raw.select(
-        F.trim('registration_id').alias('registration_id'),
-        F.upper(F.trim('member_id')).alias('member_id'),
-        F.upper(F.trim('event_id')).alias('event_id'),
-        parse_date('registration_date').alias('registration_date'),
-        standardize('status', {'registered': 'Registered', 'attended': 'Attended', 'no show': 'No Show',
+        F.trim('registration_id').alias('registration_id'),               # remove spaces only
+        F.upper(F.trim('member_id')).alias('member_id'),                  # m00012 -> M00012
+        F.upper(F.trim('event_id')).alias('event_id'),                    # e012 -> E012
+        parse_date('registration_date').alias('registration_date'),       # text -> real date
+        standardize('status', {'registered': 'Registered', 'attended': 'Attended', 'no show': 'No Show',  # many spellings -> one status word
                                'no-show': 'No Show', 'cancelled': 'Cancelled', 'canceled': 'Cancelled'}).alias('status'),
-        to_number('amount_paid').alias('amount_paid'),
+        to_number('amount_paid').alias('amount_paid'),                    # text -> number
         *AUDIT_COLUMNS)
 
 
 def clean_dues_payments(raw):
     """Standard payment type and method, real dates, numeric amounts."""
     return raw.select(
-        F.trim('payment_id').alias('payment_id'),
-        F.upper(F.trim('member_id')).alias('member_id'),
-        parse_date('payment_date').alias('payment_date'),
-        standardize('payment_type', {'new join': 'New Join', 'renewal': 'Renewal'}).alias('payment_type'),
-        to_number('amount').alias('amount'),
-        standardize('payment_method', {'card': 'Card', 'credit card': 'Card', 'ach': 'ACH',
+        F.trim('payment_id').alias('payment_id'),                         # remove spaces only
+        F.upper(F.trim('member_id')).alias('member_id'),                  # m00012 -> M00012
+        parse_date('payment_date').alias('payment_date'),                 # text -> real date
+        standardize('payment_type', {'new join': 'New Join', 'renewal': 'Renewal'}).alias('payment_type'),  # new join -> New Join
+        to_number('amount').alias('amount'),                              # text -> number
+        standardize('payment_method', {'card': 'Card', 'credit card': 'Card', 'ach': 'ACH',  # card / credit card -> Card, and so on
                                        'check': 'Check', 'cheque': 'Check'}).alias('payment_method'),
         *AUDIT_COLUMNS)
 
@@ -154,10 +154,10 @@ def check_registrations(regs):
         .join(known('members', 'member_id', '_member_ok'), 'member_id', 'left')   # flag stays null if member unknown
         .join(known('events', 'event_id', '_event_ok'), 'event_id', 'left')       # flag stays null if event unknown
         .withColumn('reject_reason',                                               # first rule that matches wins
-            F.when(F.col('member_id').isNull(), 'missing_member')
-             .when(F.col('_member_ok').isNull(), 'unknown_member')
-             .when(F.col('_event_ok').isNull(), 'unknown_event')
-             .when(F.col('amount_paid').isNull() | (F.col('amount_paid') < 0), 'invalid_amount')
+            F.when(F.col('member_id').isNull(), 'missing_member')         # no member id at all
+             .when(F.col('_member_ok').isNull(), 'unknown_member')        # member id not in silver.members
+             .when(F.col('_event_ok').isNull(), 'unknown_event')          # event id not in silver.events
+             .when(F.col('amount_paid').isNull() | (F.col('amount_paid') < 0), 'invalid_amount')  # missing or negative amount
              .when(F.col('registration_date').isNull(), 'invalid_date'))           # no match -> null = valid row
         .drop('_member_ok', '_event_ok'))                                          # helper flags not needed any more
 
@@ -165,19 +165,19 @@ def check_registrations(regs):
 def check_dues_payments(pays):
     """Add reject_reason: missing or unknown member, bad amount, bad date."""
     return (pays
-        .join(known('members', 'member_id', '_member_ok'), 'member_id', 'left')
-        .withColumn('reject_reason',
-            F.when(F.col('member_id').isNull(), 'missing_member')
-             .when(F.col('_member_ok').isNull(), 'unknown_member')
-             .when(F.col('amount').isNull() | (F.col('amount') <= 0), 'invalid_amount')
-             .when(F.col('payment_date').isNull(), 'invalid_date'))
-        .drop('_member_ok'))
+        .join(known('members', 'member_id', '_member_ok'), 'member_id', 'left')  # flag stays null if member unknown
+        .withColumn('reject_reason',                                      # first rule that matches wins
+            F.when(F.col('member_id').isNull(), 'missing_member')         # no member id at all
+             .when(F.col('_member_ok').isNull(), 'unknown_member')        # member id not in silver.members
+             .when(F.col('amount').isNull() | (F.col('amount') <= 0), 'invalid_amount')  # missing, zero or negative amount
+             .when(F.col('payment_date').isNull(), 'invalid_date'))       # no match -> null = valid row
+        .drop('_member_ok'))                                              # helper flag not needed any more
 
 
 # etl_config says WHICH tables to load; these two maps say HOW each table is cleaned and checked.
-CLEANERS = {'members': clean_members, 'events': clean_events,
+CLEANERS = {'members': clean_members, 'events': clean_events,             # table name -> its cleaning function
             'registrations': clean_registrations, 'dues_payments': clean_dues_payments}
-CHECKS = {'registrations': check_registrations, 'dues_payments': check_dues_payments}
+CHECKS = {'registrations': check_registrations, 'dues_payments': check_dues_payments}  # only the tables that have reference checks
 
 # METADATA ********************
 
@@ -191,35 +191,35 @@ CHECKS = {'registrations': check_registrations, 'dues_payments': check_dues_paym
 # Cell 4: load one table: read new rows, clean, keep the newest per key, check, then MERGE or overwrite.
 def load_silver(config_row, load_type):
     """Clean one table into silver. Results go to etl_run_log."""
-    table, key = config_row.table_name, config_row.business_key
+    table, key = config_row.table_name, config_row.business_key           # e.g. members, member_id
     if table not in CLEANERS:                                             # etl_config row without rules
         raise ValueError(f'No cleaning rules for {table}: add a clean_{table} function to CLEANERS')
     watermark = get_watermark(table, 'silver')                            # last batch silver loaded, or None
     if watermark is None or not table_exists('silver', table):            # first run: rebuild in full
-        load_type = 'full'
-    raw = read_table('bronze', table)
-    if load_type == 'incremental':
+        load_type = 'full'                                                # so this run is full
+    raw = read_table('bronze', table)                                     # all of bronze for this table
+    if load_type == 'incremental':                                        # incremental: keep only new batches (next line)
         raw = raw.filter(F.col('_batch_id') > watermark)                  # only batches silver has not seen
-    rows_read = raw.count()
+    rows_read = raw.count()                                               # rows to process (Spark runs the read here)
     if rows_read == 0:                                                    # nothing new: log it, do not fail
         log_run(RUN_ID, 'silver', table, load_type, 'skipped', message='no new bronze rows')
         return
     new_watermark = raw.agg(F.max('_batch_id')).first()[0]                # newest batch in this load
 
     newest = latest_per_key(CLEANERS[table](raw), key)                    # clean, then one row per key
-    if table in CHECKS:
+    if table in CHECKS:                                                   # registrations and dues have reference checks
         checked = CHECKS[table](newest)                                   # adds reject_reason (null = valid)
     else:
         checked = newest.withColumn('reject_reason', F.lit(None).cast('string'))   # no rules: every row valid
-    checked = checked.drop(*AUDIT_COLUMNS).withColumn('_silver_loaded_at', F.current_timestamp()).cache()
+    checked = checked.drop(*AUDIT_COLUMNS).withColumn('_silver_loaded_at', F.current_timestamp()).cache()  # drop audit columns, stamp the load time, cache (used 3 times below)
     valid = checked.filter('reject_reason IS NULL').drop('reject_reason')  # rows that pass
     rejected = checked.filter('reject_reason IS NOT NULL')                 # rows that go to quarantine
-    rows_valid, rows_rejected = valid.count(), rejected.count()
+    rows_valid, rows_rejected = valid.count(), rejected.count()           # how many good and how many bad rows
 
-    if load_type == 'full':
+    if load_type == 'full':                                               # first run, or load_mode full
         write_table(valid, 'silver', table, 'overwrite')                  # rebuild, as in Session 1
         enable_cdf('silver', table)                                       # record every change from now on
-        inserted, updated = rows_valid, 0
+        inserted, updated = rows_valid, 0                                 # a rebuild inserts every row
     else:
         inserted, updated = merge_upsert(valid, 'silver', table, key)     # insert new keys, update changed ones
     if table in CHECKS:                                                   # full: replace rejects, incremental: add
@@ -227,7 +227,7 @@ def load_silver(config_row, load_type):
     checked.unpersist()                                                   # free the cached rows
 
     set_watermark(table, 'silver', new_watermark)                         # bookmark moves only after the writes
-    log_run(RUN_ID, 'silver', table, load_type, 'succeeded', read=rows_read, inserted=inserted, updated=updated,
+    log_run(RUN_ID, 'silver', table, load_type, 'succeeded', read=rows_read, inserted=inserted, updated=updated,  # record the result in etl_run_log
             rejected=rows_rejected, message=f'{rows_read - rows_valid - rows_rejected} duplicates removed')
 
 # METADATA ********************
@@ -240,7 +240,7 @@ def load_silver(config_row, load_type):
 # CELL ********************
 
 # Cell 5: load every active table in load order (members and events before registrations and dues).
-run_all_tables('silver', RUN_ID, load_mode, load_silver)
+run_all_tables('silver', RUN_ID, load_mode, load_silver)                  # the loop itself lives in nb_common (Cell 5)
 
 # METADATA ********************
 
@@ -252,8 +252,8 @@ run_all_tables('silver', RUN_ID, load_mode, load_silver)
 # CELL ********************
 
 # Cell 6: why were rows rejected? (unchanged from Session 1)
-display(read_table('silver', 'registrations_rejected').groupBy('reject_reason').count().orderBy(F.desc('count')))
-display(read_table('silver', 'dues_payments_rejected').groupBy('reject_reason').count().orderBy(F.desc('count')))
+display(read_table('silver', 'registrations_rejected').groupBy('reject_reason').count().orderBy(F.desc('count')))  # rejected registrations per reason, most common first
+display(read_table('silver', 'dues_payments_rejected').groupBy('reject_reason').count().orderBy(F.desc('count')))  # rejected dues payments per reason
 
 # METADATA ********************
 

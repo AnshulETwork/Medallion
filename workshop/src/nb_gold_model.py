@@ -38,85 +38,85 @@ def save_gold(df, table_name):
 
 def date_key(col_name):
     """2025-03-15 -> 20250315 (an easy, sortable key for the date table)."""
-    return F.date_format(F.col(col_name), 'yyyyMMdd').cast('int')
+    return F.date_format(F.col(col_name), 'yyyyMMdd').cast('int')    # format as text yyyyMMdd, then make it a number
 
 # %%
-# Cell 2: dim_member (unchanged).
+# Cell 2: dim_member (unchanged). One row per member, with a numeric surrogate key.
 dim_member = (silver('members')
-    .withColumn('member_key', F.row_number().over(Window.orderBy('member_id')).cast('int'))
+    .withColumn('member_key', F.row_number().over(Window.orderBy('member_id')).cast('int'))   # 1, 2, 3 ... in member_id order
     .select('member_key', 'member_id',
-            F.concat_ws(' ', 'first_name', 'last_name').alias('full_name'),
+            F.concat_ws(' ', 'first_name', 'last_name').alias('full_name'),   # "Priya" + "Sharma" -> "Priya Sharma"
             'email', 'city', 'join_date',
-            F.year('join_date').alias('join_year'),
+            F.year('join_date').alias('join_year'),                       # 2024-05-01 -> 2024
             'membership_type', 'member_status'))
-save_gold(dim_member, 'dim_member')
+save_gold(dim_member, 'dim_member')                                       # write, count and log
 
 # %%
-# Cell 3: dim_event (unchanged).
+# Cell 3: dim_event (unchanged). One row per event, with a numeric surrogate key.
 dim_event = (silver('events')
-    .withColumn('event_key', F.row_number().over(Window.orderBy('event_id')).cast('int'))
+    .withColumn('event_key', F.row_number().over(Window.orderBy('event_id')).cast('int'))     # 1, 2, 3 ... in event_id order
     .select('event_key', 'event_id', 'event_name', 'event_type', 'event_date', 'location', 'member_price'))
 save_gold(dim_event, 'dim_event')
 
 # %%
 # Cell 4: dim_date. The range now comes from the data: 1 January of the first year to 31 December of the last.
-date_columns = [('members', 'join_date'), ('events', 'event_date'),
+date_columns = [('members', 'join_date'), ('events', 'event_date'),       # every date column in silver
                 ('registrations', 'registration_date'), ('dues_payments', 'payment_date')]
 bounds = [silver(t).agg(F.min(c).alias('lo'), F.max(c).alias('hi')).first() for t, c in date_columns]   # earliest and latest date per table
 first_year = min(b['lo'].year for b in bounds if b['lo'])                          # earliest year in the data
 last_year = max([b['hi'].year for b in bounds if b['hi']] + [datetime.now().year]) # latest year, at least this year
 
-dim_date = (spark.sql(f"SELECT explode(sequence(to_date('{first_year}-01-01'), to_date('{last_year}-12-31'), interval 1 day)) AS date")
+dim_date = (spark.sql(f"SELECT explode(sequence(to_date('{first_year}-01-01'), to_date('{last_year}-12-31'), interval 1 day)) AS date")   # one row per day
     .select(
-        date_key('date').alias('date_key'),
+        date_key('date').alias('date_key'),                               # 20250315
         'date',
-        F.year('date').alias('year'),
-        F.quarter('date').alias('quarter'),
-        F.month('date').alias('month_number'),
-        F.date_format('date', 'MMMM').alias('month_name'),
-        F.date_format('date', 'yyyy-MM').alias('year_month'),
-        F.date_format('date', 'EEEE').alias('day_name'),
-        F.dayofweek('date').isin(1, 7).alias('is_weekend')))
+        F.year('date').alias('year'),                                     # 2025
+        F.quarter('date').alias('quarter'),                               # 1 to 4
+        F.month('date').alias('month_number'),                            # 1 to 12
+        F.date_format('date', 'MMMM').alias('month_name'),                # March
+        F.date_format('date', 'yyyy-MM').alias('year_month'),             # 2025-03
+        F.date_format('date', 'EEEE').alias('day_name'),                  # Saturday
+        F.dayofweek('date').isin(1, 7).alias('is_weekend')))              # Spark counts Sunday = 1, Saturday = 7
 save_gold(dim_date, 'dim_date')
 
 # %%
-# Cell 5: fact_event_registration (unchanged).
+# Cell 5: fact_event_registration (unchanged). One row per registration, with keys to the dimensions.
 fact_event_registration = (silver('registrations')
-    .filter(F.col('status') != 'Cancelled')                       # business rule: cancelled = not a registration
-    .join(dim_member.select('member_id', 'member_key'), 'member_id')
-    .join(dim_event.select('event_id', 'event_key'), 'event_id')
+    .filter(F.col('status') != 'Cancelled')                               # business rule: cancelled = not a registration
+    .join(dim_member.select('member_id', 'member_key'), 'member_id')      # swap member_id for member_key
+    .join(dim_event.select('event_id', 'event_key'), 'event_id')          # swap event_id for event_key
     .select('registration_id', 'member_key', 'event_key',
-            date_key('registration_date').alias('date_key'),
+            date_key('registration_date').alias('date_key'),              # link to dim_date
             F.col('status').alias('registration_status'),
-            F.when(F.col('status') == 'Attended', 1).otherwise(0).alias('attended_flag'),
+            F.when(F.col('status') == 'Attended', 1).otherwise(0).alias('attended_flag'),   # 1 = attended, so SUM counts attendees
             'amount_paid'))
 save_gold(fact_event_registration, 'fact_event_registration')
 
 # %%
-# Cell 6: fact_dues_payment (unchanged).
+# Cell 6: fact_dues_payment (unchanged). One row per dues payment.
 fact_dues_payment = (silver('dues_payments')
-    .join(dim_member.select('member_id', 'member_key'), 'member_id')
+    .join(dim_member.select('member_id', 'member_key'), 'member_id')      # swap member_id for member_key
     .select('payment_id', 'member_key',
-            date_key('payment_date').alias('date_key'),
+            date_key('payment_date').alias('date_key'),                   # link to dim_date
             'payment_type', 'payment_method', 'amount'))
 save_gold(fact_dues_payment, 'fact_dues_payment')
 
 # %%
-# Cell 7: member_engagement (unchanged).
-reg_stats = (fact_event_registration.groupBy('member_key')
-    .agg(F.count('registration_id').alias('events_registered'),
-         F.sum('attended_flag').alias('events_attended'),
-         F.sum('amount_paid').alias('event_spend')))
+# Cell 7: member_engagement (unchanged). One row per member: activity totals and a tier.
+reg_stats = (fact_event_registration.groupBy('member_key')                # per member ...
+    .agg(F.count('registration_id').alias('events_registered'),           # ... how many sign-ups
+         F.sum('attended_flag').alias('events_attended'),                 # ... how many attended
+         F.sum('amount_paid').alias('event_spend')))                      # ... how much spent on events
 
-dues_stats = (fact_dues_payment.groupBy('member_key')
-    .agg(F.sum('amount').alias('total_dues_paid'),
-         F.count('payment_id').alias('dues_payments')))
+dues_stats = (fact_dues_payment.groupBy('member_key')                     # per member ...
+    .agg(F.sum('amount').alias('total_dues_paid'),                        # ... total dues
+         F.count('payment_id').alias('dues_payments')))                   # ... number of payments
 
-member_engagement = (dim_member.select('member_key')
-    .join(reg_stats, 'member_key', 'left')
-    .join(dues_stats, 'member_key', 'left')
-    .fillna(0)
-    .withColumn('engagement_tier',
+member_engagement = (dim_member.select('member_key')                      # start from every member
+    .join(reg_stats, 'member_key', 'left')                                # left join: keep members with no events
+    .join(dues_stats, 'member_key', 'left')                               # left join: keep members with no payments
+    .fillna(0)                                                            # no activity -> 0, not null
+    .withColumn('engagement_tier',                                        # first matching rule wins
         F.when(F.col('events_attended') >= 4, 'High')
          .when(F.col('events_attended') >= 2, 'Medium')
          .when(F.col('events_attended') >= 1, 'Low')
@@ -127,8 +127,9 @@ save_gold(member_engagement, 'member_engagement')
 # Cell 8: answer two business questions with SQL.
 # Temp views make it work with or without lh_gold as the default lakehouse (Session 1 relied on the default).
 for name in ['fact_dues_payment', 'fact_event_registration', 'dim_date', 'dim_event']:
-    read_table('gold', name).createOrReplaceTempView(name)
+    read_table('gold', name).createOrReplaceTempView(name)                # SQL can now say FROM fact_dues_payment
 
+# Question 1: dues revenue per year.
 display(spark.sql("""
     SELECT d.year,
            COUNT(*)                       AS payments,
@@ -139,6 +140,7 @@ display(spark.sql("""
     ORDER  BY d.year
 """))
 
+# Question 2: registrations and attendance rate per event type.
 display(spark.sql("""
     SELECT e.event_type,
            COUNT(*)                                   AS registrations,

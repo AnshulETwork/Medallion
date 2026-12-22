@@ -31,7 +31,7 @@ def batch_folders():
 
 def batch_file(batch, source_file):
     """Path of a table's file in a batch. The Session 1 file sits in the landing folder itself."""
-    if batch == INITIAL_BATCH:
+    if batch == INITIAL_BATCH:                                            # the Session 1 file?
         return files_path(f"{SETTINGS['landing_folder']}/{source_file}")              # Files/landing/members.csv
     return files_path(f"{SETTINGS['incremental_folder']}/{batch}/{source_file}")      # .../2026-11-15/members.csv
 
@@ -47,11 +47,11 @@ def read_batch(path, batch):
 
 def load_bronze(config_row, load_type):
     """Full: read every batch and overwrite. Incremental: read batches after the watermark and append."""
-    table = config_row.table_name
+    table = config_row.table_name                                         # e.g. members
     watermark = get_watermark(table, 'bronze')                            # last batch loaded, or None
     if watermark is None or not table_exists('bronze', table):            # first run: nothing to append to
-        load_type = 'full'
-    if load_type == 'full':
+        load_type = 'full'                                                # so this run is full
+    if load_type == 'full':                                               # which batches to read
         batches = [INITIAL_BATCH] + batch_folders()                       # everything ever received
     else:
         batches = [b for b in batch_folders() if b > watermark]           # only batches newer than the bookmark
@@ -60,21 +60,21 @@ def load_bronze(config_row, load_type):
         log_run(RUN_ID, 'bronze', table, load_type, 'skipped', message='no new files')
         return
 
-    df = read_batch(batch_file(batches[0], config_row.source_file), batches[0])
+    df = read_batch(batch_file(batches[0], config_row.source_file), batches[0])  # read the first batch
     for batch in batches[1:]:                                             # stack the other batches under the first
-        df = df.unionByName(read_batch(batch_file(batch, config_row.source_file), batch), allowMissingColumns=True)
+        df = df.unionByName(read_batch(batch_file(batch, config_row.source_file), batch), allowMissingColumns=True)  # add the next batch below it (columns matched by name)
     rows = df.count()                                                     # rows read in this run
 
-    write_table(df, 'bronze', table, 'overwrite' if load_type == 'full' else 'append')
+    write_table(df, 'bronze', table, 'overwrite' if load_type == 'full' else 'append')  # full = rebuild, incremental = add rows
     set_watermark(table, 'bronze', batches[-1])                           # bookmark = newest batch, after the write
-    log_run(RUN_ID, 'bronze', table, load_type, 'succeeded', read=rows, inserted=rows, message=f'batches {batches}')
+    log_run(RUN_ID, 'bronze', table, load_type, 'succeeded', read=rows, inserted=rows, message=f'batches {batches}')  # record the result in etl_run_log
 
 # %%
 # Cell 3: load every active table in etl_config.
-run_all_tables('bronze', RUN_ID, load_mode, load_bronze)
+run_all_tables('bronze', RUN_ID, load_mode, load_bronze)                  # the loop itself lives in nb_common (Cell 5)
 
 # %%
 # Cell 4: what bronze holds now: rows per batch for each table.
-for config_row in read_config():
-    print(config_row.table_name)
-    display(read_table('bronze', config_row.table_name).groupBy('_batch_id').count().orderBy('_batch_id'))
+for config_row in read_config():                                          # every active table
+    print(config_row.table_name)                                          # table name as a heading
+    display(read_table('bronze', config_row.table_name).groupBy('_batch_id').count().orderBy('_batch_id'))  # rows per batch, oldest first
