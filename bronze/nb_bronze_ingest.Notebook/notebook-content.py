@@ -93,6 +93,7 @@ def load_bronze(config_row, load_type):
     else:
         batches = [b for b in batch_folders() if b > watermark]           # only batches newer than the bookmark
     batches = [b for b in batches if path_exists(batch_file(b, config_row.source_file))]   # skip missing files
+    logger.info('bronze.%s: %s load, watermark %s, batches to read %s', table, load_type, watermark, batches)  # what this run will do
     if not batches:                                                       # nothing new: log it, do not fail
         log_run(RUN_ID, 'bronze', table, load_type, 'skipped', message='no new files')
         return

@@ -197,6 +197,7 @@ def load_silver(config_row, load_type):
     watermark = get_watermark(table, 'silver')                            # last batch silver loaded, or None
     if watermark is None or not table_exists('silver', table):            # first run: rebuild in full
         load_type = 'full'                                                # so this run is full
+    logger.info('silver.%s: %s load, watermark %s', table, load_type, watermark)   # what this run will do
     raw = read_table('bronze', table)                                     # all of bronze for this table
     if load_type == 'incremental':                                        # incremental: keep only new batches (next line)
         raw = raw.filter(F.col('_batch_id') > watermark)                  # only batches silver has not seen

@@ -318,6 +318,7 @@ def load_bronze(config_row, load_type):
     else:
         batches = [b for b in batch_folders() if b &gt; watermark]           # only batches newer than the bookmark
     batches = [b for b in batches if path_exists(batch_file(b, config_row.source_file))]   # skip missing files
+    logger.info(&#x27;bronze.%s: %s load, watermark %s, batches to read %s&#x27;, table, load_type, watermark, batches)  # what this run will do
     if not batches:                                                       # nothing new: log it, do not fail
         log_run(RUN_ID, &#x27;bronze&#x27;, table, load_type, &#x27;skipped&#x27;, message=&#x27;no new files&#x27;)
         return
@@ -497,6 +498,7 @@ def load_silver(config_row, load_type):
     watermark = get_watermark(table, &#x27;silver&#x27;)                            # last batch silver loaded, or None
     if watermark is None or not table_exists(&#x27;silver&#x27;, table):            # first run: rebuild in full
         load_type = &#x27;full&#x27;                                                # so this run is full
+    logger.info(&#x27;silver.%s: %s load, watermark %s&#x27;, table, load_type, watermark)   # what this run will do
     raw = read_table(&#x27;bronze&#x27;, table)                                     # all of bronze for this table
     if load_type == &#x27;incremental&#x27;:                                        # incremental: keep only new batches (next line)
         raw = raw.filter(F.col(&#x27;_batch_id&#x27;) &gt; watermark)                  # only batches silver has not seen
@@ -621,7 +623,6 @@ def save_gold(df, table_name):
     try:
         write_table(df, &#x27;gold&#x27;, table_name, &#x27;overwrite&#x27;)         # gold is always a full rebuild
         rows = read_table(&#x27;gold&#x27;, table_name).count()            # count what was saved
-        print(f&#x27;lh_gold: {table_name:24s} {rows:&gt;7,} rows&#x27;)
         log_run(RUN_ID, &#x27;gold&#x27;, table_name, &#x27;full&#x27;, &#x27;succeeded&#x27;, inserted=rows)
     except Exception as exc:                                     # log the failure, then stop the notebook
         log_run(RUN_ID, &#x27;gold&#x27;, table_name, &#x27;full&#x27;, &#x27;failed&#x27;, message=str(exc))

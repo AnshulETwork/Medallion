@@ -218,7 +218,8 @@ def log_run(run_id, layer, table, load_type, status, read=0, inserted=0, updated
         write_table(log_df, 'bronze', RUN_LOG_TABLE, 'append')            # add the row to the log table
     except Exception as exc:                                               # a log failure must not hide the result
         logger.error('Could not write the run log for %s.%s: %s', layer, table, exc)
-    logger.info('%s.%s %s %s: read=%s inserted=%s updated=%s rejected=%s %s',  # also print the result in the notebook output
+    level = logging.ERROR if status == 'failed' else logging.INFO      # failures stand out as ERROR
+    logger.log(level, '%s.%s %s %s: read=%s inserted=%s updated=%s rejected=%s %s',  # also print the result in the notebook output
                 layer, table, load_type, status, read, inserted, updated, rejected, message)
 
 

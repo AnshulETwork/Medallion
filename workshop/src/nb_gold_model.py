@@ -29,7 +29,6 @@ def save_gold(df, table_name):
     try:
         write_table(df, 'gold', table_name, 'overwrite')         # gold is always a full rebuild
         rows = read_table('gold', table_name).count()            # count what was saved
-        print(f'lh_gold: {table_name:24s} {rows:>7,} rows')
         log_run(RUN_ID, 'gold', table_name, 'full', 'succeeded', inserted=rows)
     except Exception as exc:                                     # log the failure, then stop the notebook
         log_run(RUN_ID, 'gold', table_name, 'full', 'failed', message=str(exc))
