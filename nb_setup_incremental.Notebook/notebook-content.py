@@ -13,8 +13,7 @@
 
 # # nb_setup_incremental: run once to switch Riverbend to incremental loading
 # Safe to run again: it only creates what is missing.
-#
-# 1. Checks your Session 1 tables exist.
+# # 1. Checks your Session 1 tables exist.
 # 2. Creates the control tables in `lh_bronze`: **etl_config** (what to load), **etl_watermark** (where each table left off), **etl_run_log** (audit trail).
 # 3. Adds a `_batch_id` audit column to the bronze tables.
 # 4. Sets the starting watermarks, so the Session 1 data is treated as already processed.

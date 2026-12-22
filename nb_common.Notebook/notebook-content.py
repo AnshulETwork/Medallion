@@ -13,8 +13,7 @@
 
 # # nb_common: shared settings and helpers
 # Every Riverbend notebook loads this one with `%run nb_common`. Do not schedule it on its own.
-#
-# | Section | What it gives you |
+# # | Section | What it gives you |
 # |---|---|
 # | Logger | `logger.info(...)`, one consistent format in every notebook |
 # | Settings | Lakehouse names and folders from the variable library `vl_riverbend` (no hardcoded values) |
