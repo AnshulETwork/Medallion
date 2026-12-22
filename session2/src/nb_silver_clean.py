@@ -150,6 +150,9 @@ def process_table(config_row, load_type):
     table, key, started = config_row['table_name'], config_row['business_key'], now_utc()
     if table not in CLEANERS:                                                 # metadata without rules: stop clearly
         raise ValueError(f"No cleaning rules for '{table}'. Add a clean_{table} function to CLEANERS.")
+    if load_type == 'incremental' and not table_exists('silver', table):    # very first load: nothing to merge into
+        logger.info('silver.%s does not exist yet: first load runs in full', table)
+        load_type = 'full'
     watermark = get_watermark(table, 'silver')
     raw = read_table('bronze', table)
     if load_type == 'incremental' and watermark:

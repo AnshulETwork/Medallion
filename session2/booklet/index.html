@@ -256,9 +256,11 @@ CONFIG_SEED = [
 ]
 DATA_TABLES = [row[0] for row in CONFIG_SEED]
 
-require_tables(&#x27;bronze&#x27;, DATA_TABLES)    # Session 1 bronze must exist
-require_tables(&#x27;silver&#x27;, DATA_TABLES)    # Session 1 silver must exist
-logger.info(&#x27;Session 1 tables found in bronze and silver&#x27;)</code></pre></div>
+EXISTING_BRONZE = [t for t in DATA_TABLES if table_exists(&#x27;bronze&#x27;, t)]   # Session 1 tables already loaded
+EXISTING_SILVER = [t for t in DATA_TABLES if table_exists(&#x27;silver&#x27;, t)]
+logger.info(&#x27;Existing tables: bronze %s | silver %s&#x27;, EXISTING_BRONZE, EXISTING_SILVER)
+if not EXISTING_BRONZE:
+    logger.info(&#x27;No data tables yet: only the control tables are created. The first pipeline run loads everything in full.&#x27;)</code></pre></div>
 <p>The notebook also:</p>
 <ul>
 <li>adds a <code>_batch_id</code> column to the four bronze tables (Session 1 rows stay empty, meaning "initial load");</li>
@@ -266,7 +268,7 @@ logger.info(&#x27;Session 1 tables found in bronze and silver&#x27;)</code></pre
 <li>switches on the change data feed for the four silver tables (Step 9 explains it):</li>
 </ul>
 <div class="code"><button>Copy</button><pre><code># Cell 5: turn on the change data feed (CDF) for every silver table.
-for table in DATA_TABLES:
+for table in EXISTING_SILVER:                                                   # new tables get CDF on first load
     try:
         if not cdf_enabled(&#x27;silver&#x27;, table):
             enable_cdf(&#x27;silver&#x27;, table)
@@ -363,6 +365,9 @@ def read_raw(paths):
 def ingest_to_bronze(config_row, load_type):
     &quot;&quot;&quot;Load one table: append new batches (incremental) or rebuild from every file (full).&quot;&quot;&quot;
     table, started = config_row[&#x27;table_name&#x27;], now_utc()
+    if load_type == &#x27;incremental&#x27; and not table_exists(&#x27;bronze&#x27;, table):    # very first load: nothing to append to
+        logger.info(&#x27;bronze.%s does not exist yet: first load runs in full&#x27;, table)
+        load_type = &#x27;full&#x27;
     watermark = get_watermark(table, &#x27;bronze&#x27;)
     paths, batches = source_files(config_row, load_type, watermark)
     if not paths:                                                             # nothing new: skip, do not fail
@@ -561,6 +566,9 @@ def process_table(config_row, load_type):
     table, key, started = config_row[&#x27;table_name&#x27;], config_row[&#x27;business_key&#x27;], now_utc()
     if table not in CLEANERS:                                                 # metadata without rules: stop clearly
         raise ValueError(f&quot;No cleaning rules for &#x27;{table}&#x27;. Add a clean_{table} function to CLEANERS.&quot;)
+    if load_type == &#x27;incremental&#x27; and not table_exists(&#x27;silver&#x27;, table):    # very first load: nothing to merge into
+        logger.info(&#x27;silver.%s does not exist yet: first load runs in full&#x27;, table)
+        load_type = &#x27;full&#x27;
     watermark = get_watermark(table, &#x27;silver&#x27;)
     raw = read_table(&#x27;bronze&#x27;, table)
     if load_type == &#x27;incremental&#x27; and watermark:

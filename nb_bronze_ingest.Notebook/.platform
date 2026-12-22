@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_bronze_ingest",
+    "description": "Bronze: incremental append by batch watermark, or full reload."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8dc418bb-95a4-44c3-a37f-19f05f142bc9"
+  }
+}

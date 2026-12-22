@@ -17,7 +17,7 @@
 # - **Incremental** (default): read only batch folders newer than the bronze watermark and **append** them.
 # - **Full**: re-read every file ever received (Session 1 files + all batches) and **overwrite**, the Session 1 behaviour.
 # - New audit column `_batch_id`; every table is logged in `etl_run_log`.
-#
+# 
 # Bronze is still raw: every column stays text, nothing is cleaned here.
 
 # PARAMETERS CELL ********************
@@ -97,6 +97,9 @@ def read_raw(paths):
 def ingest_to_bronze(config_row, load_type):
     """Load one table: append new batches (incremental) or rebuild from every file (full)."""
     table, started = config_row['table_name'], now_utc()
+    if load_type == 'incremental' and not table_exists('bronze', table):    # very first load: nothing to append to
+        logger.info('bronze.%s does not exist yet: first load runs in full', table)
+        load_type = 'full'
     watermark = get_watermark(table, 'bronze')
     paths, batches = source_files(config_row, load_type, watermark)
     if not paths:                                                             # nothing new: skip, do not fail

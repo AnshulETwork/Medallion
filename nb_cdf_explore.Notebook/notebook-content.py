@@ -14,13 +14,15 @@
 # # nb_cdf_explore: see exactly what changed (Delta change data feed)
 # A Delta table normally stores only the **current** rows. With the **change data feed (CDF)** switched on,
 # Delta also records **every row that changed**, like Track Changes in a document.
-# # | `_change_type` | Meaning |
+# 
+# | `_change_type` | Meaning |
 # |---|---|
 # | `insert` | a new row |
 # | `update_preimage` | the row **before** an update |
 # | `update_postimage` | the row **after** an update |
 # | `delete` | a removed row |
-# # Every change row also carries `_commit_version` (which write) and `_commit_timestamp` (when).
+# 
+# Every change row also carries `_commit_version` (which write) and `_commit_timestamp` (when).
 # Run this after at least one batch has gone through the pipeline.
 
 # PARAMETERS CELL ********************

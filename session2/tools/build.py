@@ -1,10 +1,9 @@
 """Build Session 2 outputs from the notebook sources in session2/src.
 
 Outputs (all generated, do not edit by hand):
-  <repo>/<name>.Notebook/                      new notebooks as Fabric Git items (synced into the workspace)
-  session2/updated_notebooks/<name>.Notebook/  changed Session 1 notebooks, staged until the workspace is committed
-  session2/import/<name>.ipynb                 every notebook, for learners to import into their own workspace
-  session2/booklet/index.html                  the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
+  <repo>/<name>.Notebook/        every notebook as a Fabric Git item (synced into the workspace)
+  session2/import/<name>.ipynb   every notebook, for learners to import into their own workspace
+  session2/booklet/index.html    the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
 
 Usage:  python session2/tools/build.py
 """
@@ -21,22 +20,20 @@ from pathlib import Path
 SESSION_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = SESSION_DIR.parent
 SRC_DIR = SESSION_DIR / 'src'
-STAGED_DIR = SESSION_DIR / 'updated_notebooks'
 IMPORT_DIR = SESSION_DIR / 'import'
 BOOKLET_TEMPLATE = SESSION_DIR / 'booklet' / 'booklet.template.html'
 BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
 
-# Which notebooks are new Fabric items, and which change existing Session 1 items (with descriptions).
-NEW_NOTEBOOKS = {
+# Every notebook in the workspace, with the description shown in Fabric.
+NOTEBOOKS = {
     'nb_common': 'Shared settings and helpers. Loaded by other notebooks with %run.',
+    'nb_generate_raw_data': 'Session 1: simulates the AMS full exports into Files/landing.',
     'nb_setup_incremental': 'Run once: control tables, starting watermarks, change data feed.',
     'nb_generate_increment': 'Simulates the AMS: writes one daily batch of new and changed rows.',
-    'nb_cdf_explore': 'Hands-on: read the Delta change data feed and time travel.',
-}
-UPDATED_NOTEBOOKS = {
     'nb_bronze_ingest': 'Bronze: incremental append by batch watermark, or full reload.',
     'nb_silver_clean': 'Silver: clean new rows and MERGE, or full rebuild.',
     'nb_gold_model': 'Gold: full rebuild, config-driven and logged.',
+    'nb_cdf_explore': 'Hands-on: read the Delta change data feed and time travel.',
 }
 
 PLATFORM_SCHEMA = 'https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json'
@@ -99,7 +96,7 @@ def fabric_notebook_content(cells):
     for cell in cells:
         if cell.kind == 'markdown':
             out += ['', '# MARKDOWN ********************', '']
-            out += [f'# {line}'.rstrip() for line in markdown_text(cell).splitlines()]
+            out += [f'# {line}' for line in markdown_text(cell).splitlines()]   # blank lines stay '# ' (Fabric's form)
             continue
         header = '# PARAMETERS CELL ********************' if cell.kind == 'parameters' else '# CELL ********************'
         out += ['', header, '', cell.source, ''] + meta_cell
@@ -172,16 +169,14 @@ def build_booklet(notebooks):
 def main():
     """Parse, check and render every notebook, then the booklet."""
     notebooks = {}
-    for name, description in {**NEW_NOTEBOOKS, **UPDATED_NOTEBOOKS}.items():
+    for name, description in NOTEBOOKS.items():
         cells = parse_source(SRC_DIR / f'{name}.py')
         check_syntax(name, cells)
         notebooks[name] = cells
-        target_root = REPO_DIR if name in NEW_NOTEBOOKS else STAGED_DIR       # new items sync; updates are staged
-        item_dir = target_root / f'{name}.Notebook'
+        item_dir = REPO_DIR / f'{name}.Notebook'                             # one folder per Fabric item
         item_dir.mkdir(parents=True, exist_ok=True)
         (item_dir / 'notebook-content.py').write_text(fabric_notebook_content(cells), encoding='utf-8')
-        if name in NEW_NOTEBOOKS:                                            # staged updates get no .platform
-            platform_file(item_dir, name, description)
+        platform_file(item_dir, name, description)
         IMPORT_DIR.mkdir(parents=True, exist_ok=True)
         (IMPORT_DIR / f'{name}.ipynb').write_text(json.dumps(ipynb(cells), indent=1) + '\n', encoding='utf-8')
         logger.info('%-22s %2d cells -> %s', name, len(cells), item_dir.relative_to(REPO_DIR))

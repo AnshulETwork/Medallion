@@ -1,8 +1,8 @@
 # %% [markdown]
 # # nb_setup_incremental: run once to switch Riverbend to incremental loading
-# Safe to run again: it only creates what is missing.
+# Safe to run again: it only creates what is missing. Works in a workspace with Session 1 data **or** an empty one.
 #
-# 1. Checks your Session 1 tables exist.
+# 1. Looks for your Session 1 tables (in an empty workspace the first pipeline run creates them, in full).
 # 2. Creates the control tables in `lh_bronze`: **etl_config** (what to load), **etl_watermark** (where each table left off), **etl_run_log** (audit trail).
 # 3. Adds a `_batch_id` audit column to the bronze tables.
 # 4. Sets the starting watermarks, so the Session 1 data is treated as already processed.
@@ -25,9 +25,11 @@ CONFIG_SEED = [
 ]
 DATA_TABLES = [row[0] for row in CONFIG_SEED]
 
-require_tables('bronze', DATA_TABLES)    # Session 1 bronze must exist
-require_tables('silver', DATA_TABLES)    # Session 1 silver must exist
-logger.info('Session 1 tables found in bronze and silver')
+EXISTING_BRONZE = [t for t in DATA_TABLES if table_exists('bronze', t)]   # Session 1 tables already loaded
+EXISTING_SILVER = [t for t in DATA_TABLES if table_exists('silver', t)]
+logger.info('Existing tables: bronze %s | silver %s', EXISTING_BRONZE, EXISTING_SILVER)
+if not EXISTING_BRONZE:
+    logger.info('No data tables yet: only the control tables are created. The first pipeline run loads everything in full.')
 
 # %%
 # Cell 2: create the three control tables (only if missing).
@@ -55,7 +57,7 @@ display(read_table('bronze', CONFIG_TABLE))
 
 # %%
 # Cell 3: add the _batch_id audit column to bronze, so every row says which batch it came from.
-for table in DATA_TABLES:
+for table in EXISTING_BRONZE:                                                   # new tables get it on first load
     try:
         if '_batch_id' not in read_table('bronze', table).columns:                # add it only once
             spark.sql(f"ALTER TABLE delta.`{table_path('bronze', table)}` ADD COLUMNS (_batch_id STRING)")
@@ -70,7 +72,7 @@ for table in DATA_TABLES:
 # Cell 4: starting watermarks. Session 1 data counts as already processed, so nothing is loaded twice.
 SETUP_RUN_ID = resolve_run_id('setup')
 
-for table in DATA_TABLES:
+for table in EXISTING_BRONZE:                                                   # new tables set their own on first load
     try:
         if get_watermark(table, 'bronze') is None:                                # bronze: last batch folder read
             set_watermark(table, 'bronze', INITIAL_BATCH_ID, SETUP_RUN_ID)
@@ -87,7 +89,7 @@ display(read_table('bronze', WATERMARK_TABLE).orderBy('table_name', 'layer'))
 
 # %%
 # Cell 5: turn on the change data feed (CDF) for every silver table.
-for table in DATA_TABLES:
+for table in EXISTING_SILVER:                                                   # new tables get CDF on first load
     try:
         if not cdf_enabled('silver', table):
             enable_cdf('silver', table)
@@ -99,10 +101,10 @@ for table in DATA_TABLES:
 # %%
 # Cell 6: check everything in one table.
 summary = [(t,
-            read_table('bronze', t).count(),
-            read_table('silver', t).count(),
-            '_batch_id' in read_table('bronze', t).columns,
-            cdf_enabled('silver', t),
+            read_table('bronze', t).count() if t in EXISTING_BRONZE else None,
+            read_table('silver', t).count() if t in EXISTING_SILVER else None,
+            '_batch_id' in read_table('bronze', t).columns if t in EXISTING_BRONZE else None,
+            cdf_enabled('silver', t) if t in EXISTING_SILVER else None,
             get_watermark(t, 'bronze'),
             get_watermark(t, 'silver')) for t in DATA_TABLES]
 display(spark.createDataFrame(summary, 'table string, bronze_rows long, silver_rows long, bronze_has_batch_id boolean, silver_cdf_on boolean, bronze_watermark string, silver_watermark string'))

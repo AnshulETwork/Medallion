@@ -127,7 +127,11 @@ member_engagement = (dim_member.select('member_key')
 save_gold(member_engagement, 'member_engagement')
 
 # %%
-# Cell 8: answer two business questions with SQL (unchanged; uses the default lakehouse lh_gold).
+# Cell 8: answer two business questions with SQL.
+# Temp views make it work with or without lh_gold as the default lakehouse (Session 1 relied on the default).
+for name in ['fact_dues_payment', 'fact_event_registration', 'dim_date', 'dim_event']:
+    read_table('gold', name).createOrReplaceTempView(name)
+
 display(spark.sql("""
     SELECT d.year,
            COUNT(*)                       AS payments,

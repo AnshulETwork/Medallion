@@ -60,6 +60,9 @@ def read_raw(paths):
 def ingest_to_bronze(config_row, load_type):
     """Load one table: append new batches (incremental) or rebuild from every file (full)."""
     table, started = config_row['table_name'], now_utc()
+    if load_type == 'incremental' and not table_exists('bronze', table):    # very first load: nothing to append to
+        logger.info('bronze.%s does not exist yet: first load runs in full', table)
+        load_type = 'full'
     watermark = get_watermark(table, 'bronze')
     paths, batches = source_files(config_row, load_type, watermark)
     if not paths:                                                             # nothing new: skip, do not fail

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Lakehouse",
+    "displayName": "lh_bronze",
+    "description": "Bronze: raw files (Files/landing) and raw Delta tables, plus the etl_ control tables."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "9fc179e2-852e-4c8c-b4a2-2e0604c1bbe8"
+  }
+}

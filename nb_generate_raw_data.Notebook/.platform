@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_generate_raw_data",
+    "description": "Session 1: simulates the AMS full exports into Files/landing."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "f2e9c713-4a85-4963-abb0-8f928991a08b"
+  }
+}

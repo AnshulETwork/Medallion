@@ -15,7 +15,7 @@
 # **What changed since Session 1:** only Cell 1 and Cell 4.
 # - Cell 1: lakehouse names come from `vl_riverbend`; every gold table is logged in `etl_run_log`.
 # - Cell 4: the date range of `dim_date` comes from the data instead of hardcoded dates.
-#
+# 
 # **Why gold stays a full rebuild:** gold is small and rebuilt from silver in seconds, and rebuilding every
 # table together keeps the surrogate keys consistent. Load incrementally where the volume is (bronze, silver);
 # rebuild where it is small (gold). See nb_cdf_explore for how gold could go incremental later.
@@ -212,7 +212,11 @@ save_gold(member_engagement, 'member_engagement')
 
 # CELL ********************
 
-# Cell 8: answer two business questions with SQL (unchanged; uses the default lakehouse lh_gold).
+# Cell 8: answer two business questions with SQL.
+# Temp views make it work with or without lh_gold as the default lakehouse (Session 1 relied on the default).
+for name in ['fact_dues_payment', 'fact_event_registration', 'dim_date', 'dim_event']:
+    read_table('gold', name).createOrReplaceTempView(name)
+
 display(spark.sql("""
     SELECT d.year,
            COUNT(*)                       AS payments,

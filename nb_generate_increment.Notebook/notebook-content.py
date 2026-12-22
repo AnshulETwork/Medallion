@@ -14,13 +14,15 @@
 # # nb_generate_increment: the AMS sends a new daily batch
 # Writes one batch of CSV files to `Files/landing/incremental/<batch_date>/` in `lh_bronze`.
 # The same four files as Session 1, but small, with **new rows**, **changed rows** and **bad rows** mixed in.
-# # | File | New | Changed (same key, new values) | Bad on purpose |
+# 
+# | File | New | Changed (same key, new values) | Bad on purpose |
 # |---|---|---|---|
 # | members.csv | new members | status flips Active/Lapsed, some upgrade or change email | 2 exact duplicates, messy spellings |
 # | events.csv | upcoming events | one event moves location | |
 # | registrations.csv | sign-ups for the new events | earlier "Registered" become Attended / No Show | unknown member, unknown event, negative amount, 3 duplicates |
 # | dues_payments.csv | new-join dues and renewals | | unknown member, missing amount, 2 duplicates |
-# # Run it, then run the pipeline (or bronze, silver, gold). Use a **later batch_date** each time.
+# 
+# Run it, then run the pipeline (or bronze, silver, gold). Use a **later batch_date** each time.
 
 # PARAMETERS CELL ********************
 

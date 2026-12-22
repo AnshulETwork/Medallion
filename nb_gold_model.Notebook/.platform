@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_gold_model",
+    "description": "Gold: full rebuild, config-driven and logged."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "5c78200a-b7c9-4a9f-bb16-ff794731b87f"
+  }
+}
