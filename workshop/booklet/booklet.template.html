@@ -64,11 +64,11 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 
 <h3>What we did not do in Session 1, and fix today</h3>
 <div class="tw"><table><thead><tr><th>Session 1 shortcut</th><th>Why it hurts in a real project</th><th>Session 2 fix</th></tr></thead><tbody>
-<tr><td>Every table overwritten every run</td><td>Run time and cost grow with history, not with change</td><td>Incremental bronze and silver (Steps 5, 6)</td></tr>
+<tr><td>Every table overwritten every run</td><td>Run time and cost grow with history, not with change</td><td>Incremental bronze and silver (Steps 4 to 6)</td></tr>
 <tr><td><code>lh_bronze</code>, <code>lh_silver</code> typed into paths in each notebook</td><td>Moving to Test or Prod means editing code</td><td>Variable library <code>vl_riverbend</code> (Step 2)</td></tr>
 <tr><td>Table list written into each notebook</td><td>Adding a table means editing several notebooks</td><td>Config table <code>etl_config</code> (Step 3)</td></tr>
 <tr><td>The same helpers copied into every notebook</td><td>A fix in one copy is missed in the others</td><td>One shared notebook, <code>nb_common</code> (Step 2)</td></tr>
-<tr><td>Row counts printed, nothing stored</td><td>No history of what each run did</td><td>Run log <code>etl_run_log</code> (Steps 5 to 8)</td></tr>
+<tr><td>Row counts printed, nothing stored</td><td>No history of what each run did</td><td>Run log <code>etl_run_log</code> (Steps 4 to 8)</td></tr>
 <tr><td><code>dim_date</code> range hardcoded to 2019–2026</td><td>The calendar silently stops working in January</td><td>Range taken from the data (Step 7)</td></tr>
 <tr><td>Pipeline with no parameters</td><td>No way to force a full reload or trace a run</td><td>Pipeline parameter and run id (Step 8)</td></tr>
 <tr><td>No environments, no source control</td><td>Changes go straight to what the board sees</td><td>Dev, Test, Prod and Git (Step 11)</td></tr>
@@ -79,7 +79,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td>0:00</td><td>Welcome; back up your notebooks</td><td>0</td><td>Everyone</td></tr>
 <tr><td>0:05</td><td>Full vs. incremental</td><td>1</td><td>Talk</td></tr>
 <tr><td>0:15</td><td>No hardcoded values: variable library, config table</td><td>2, 3</td><td>Demo</td></tr>
-<tr><td>0:25</td><td>Incremental hands-on: batch, bronze, silver, gold</td><td>4 to 7</td><td><strong>Hands-on</strong></td></tr>
+<tr><td>0:25</td><td>Incremental hands-on: bronze, silver, a batch, gold</td><td>4 to 7</td><td><strong>Hands-on</strong></td></tr>
 <tr><td>0:50</td><td>Change data feed and time travel</td><td>9</td><td><strong>Hands-on</strong></td></tr>
 <tr><td>1:02</td><td>Pipeline and metadata-driven in action</td><td>8, 10</td><td>Demo (try it after the session)</td></tr>
 <tr><td>1:10</td><td>Environments and naming</td><td>11</td><td>Demo</td></tr>
@@ -93,9 +93,9 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li><a href="#step1">Full vs. incremental loads</a></li>
 <li><a href="#step2">No hardcoded values</a></li>
 <li><a href="#step3">The control tables</a></li>
-<li><a href="#step4">The AMS sends a batch</a></li>
-<li><a href="#step5">Bronze: append only what is new</a></li>
-<li><a href="#step6">Silver: MERGE instead of overwrite</a></li>
+<li><a href="#step4">Bronze: append only what is new</a></li>
+<li><a href="#step5">Silver: MERGE instead of overwrite</a></li>
+<li><a href="#step6">The AMS sends a batch</a></li>
 <li><a href="#step7">Gold: small changes, full rebuild</a></li>
 <li><a href="#step8">The pipeline, with parameters</a></li>
 <li><a href="#step9">The change data feed</a></li>
@@ -138,7 +138,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 </tbody></table></div>
 <h3>Three ideas to hold on to</h3>
 <ul>
-<li>A <strong>watermark</strong> is a bookmark: "I have processed everything up to here." Bronze remembers the last batch folder it read. Silver remembers the newest <code>_ingested_at</code> it merged. The next run starts after the bookmark. The bookmark moves <strong>only after</strong> the data is safely written, so a failed run simply tries again.</li>
+<li>A <strong>watermark</strong> is a bookmark: "I have processed everything up to here." Bronze remembers the last batch folder it read. Silver remembers the last batch it merged. The next run starts after the bookmark. The bookmark moves <strong>only after</strong> the data is safely written, so a failed run simply tries again.</li>
 <li><strong>MERGE</strong> (an upsert) compares incoming rows with the table on a <strong>business key</strong> such as <code>member_id</code>. A key that is new is inserted; a key that exists is updated. Nothing is duplicated, so running the same batch twice is harmless.</li>
 <li><strong>Not every layer must be incremental.</strong> Load incrementally where the volume is (bronze and silver) and rebuild where the data is small (gold). Rebuilding gold also keeps its surrogate keys consistent.</li>
 </ul>
@@ -188,7 +188,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li>The workspace name comes from the runtime, so it is never typed.</li>
 <li>The control-table names are <strong>design</strong> names, the same in every environment, so they are constants in one place rather than variables.</li>
 </ul>
-<p>The other cells give every notebook the same tools: <code>read_table</code> and <code>write_table</code> for any layer, <code>read_config</code>, <code>get_watermark</code> and <code>set_watermark</code>, <code>log_run</code>, and <code>merge_upsert</code>.</p>
+<p>The other cells give every notebook the same tools: <code>read_table</code> and <code>write_table</code> for any layer, <code>read_config</code>, <code>get_watermark</code> and <code>set_watermark</code>, <code>log_run</code>, <code>run_all_tables</code> (the table loop that bronze and silver share) and <code>merge_upsert</code>.</p>
 
 <h2 id="step3">Step 3: The control tables</h2>
 <p><strong>Purpose:</strong> meet the three tables that drive and record every run. <strong>Time:</strong> 3 minutes.</p>
@@ -201,11 +201,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <h3>3.1 They create themselves</h3>
 <p>There is nothing to run. The last cell of <code>nb_common</code> creates the three tables the first time any notebook loads it, and seeds <code>etl_config</code> with the four Session 1 tables:</p>
 {{code:nb_common:7}}
-<p>Two more things happen on their own, the first time silver runs incrementally:</p>
-<ul>
-<li>the change data feed is switched on for each silver table (Step 9 explains it);</li>
-<li>the Session 1 rows count as already loaded, so nothing is processed twice.</li>
-</ul>
+<p>One more thing happens on its own: the first run of bronze and silver with the new code is always a <strong>full</strong> load, because there is no watermark yet. It rebuilds the tables, switches on the change data feed in silver (Step 9 explains it) and sets the first watermarks. From then on, loads are incremental.</p>
 <p><strong>Checkpoint 3.</strong> After Step 4 (the first notebook that loads <code>nb_common</code>), <code>lh_bronze</code> holds <code>etl_config</code> (4 rows), an empty <code>etl_watermark</code> and an empty <code>etl_run_log</code>.</p>
 <h3>If something goes wrong</h3>
 <ul>
@@ -213,7 +209,86 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li><strong>Warning "Variable library vl_riverbend not available"</strong>: fine for the workshop; the fallback values are used. Check the library's name if you did create it.</li>
 </ul>
 
-<h2 id="step4">Step 4: The AMS sends a batch</h2>
+<h2 id="step4">Step 4: Bronze, append only what is new</h2>
+<p><strong>Purpose:</strong> change <code>nb_bronze_ingest</code> so it reads only batch folders it has not seen and appends them. <strong>Time:</strong> 8 minutes.</p>
+<div class="tw"><table><thead><tr><th>load_type</th><th>Reads</th><th>Writes</th></tr></thead><tbody>
+<tr><td><code>incremental</code> (default)</td><td>Batch folders after the bronze watermark</td><td>Append</td></tr>
+<tr><td><code>full</code></td><td>The Session 1 file plus every batch folder</td><td>Overwrite (the Session 1 behaviour)</td></tr>
+</tbody></table></div>
+<h3>4.1 Replace the cells</h3>
+<p>Open <code>nb_bronze_ingest</code>. Delete all its cells, then add these cells in order.</p>
+<p><strong>Parameters cell.</strong> Paste this, then open the cell's <strong>...</strong> menu and select <strong>Toggle parameter cell</strong>. A pipeline can now pass values in.</p>
+{{code:nb_bronze_ingest:params}}
+<p><strong>Shared helpers.</strong> A cell of its own, with only this line:</p>
+{{code:nb_bronze_ingest:run}}
+<p><strong>Cell 1: which files to read.</strong></p>
+{{code:nb_bronze_ingest:1}}
+<p><strong>Cell 2: read and append.</strong> The same text-only read as Session 1, with one new audit column.</p>
+{{code:nb_bronze_ingest:2}}
+<ul>
+<li>Each batch folder is read on its own and stamped with its name in <code>_batch_id</code>, so every bronze row says which batch it arrived in. The Session 1 files get <code>0000-initial</code>.</li>
+<li>The watermark is set <strong>after</strong> <code>write_table</code> succeeds. If the write fails, the next run reads the same folders again.</li>
+</ul>
+<p><strong>Cell 3: run every active table.</strong> The table list comes from <code>etl_config</code>, not from the code.</p>
+{{code:nb_bronze_ingest:3}}
+<p><strong>Cell 4: rows per batch.</strong></p>
+{{code:nb_bronze_ingest:4}}
+<h3>4.2 Run it</h3>
+<p>Select <strong>Run all</strong>. This first run is a <strong>full</strong> load: there is no watermark yet, so every table is rebuilt from the Session 1 files and gets the new audit columns.</p>
+<p><strong>You should see:</strong> one run-log row per table with load type <code>full</code> and status <code>succeeded</code>, and per table one batch, <code>0000-initial</code>.</p>
+<p>Now select <strong>Run all</strong> again. Every table says <code>skipped</code>, "no new files". That is the watermark at work: the second run is safe and adds nothing.</p>
+<p><strong>Checkpoint 4.</strong> Bronze has the same row counts as after Session 1, now with <code>_batch_id</code>. <code>etl_watermark</code> has four bronze rows at <code>0000-initial</code>. A second run changes nothing.</p>
+<h3>If something goes wrong</h3>
+<ul>
+<li><strong>name 'read_config' is not defined</strong>: the <code>%run nb_common</code> cell did not run. It must be a cell of its own, run before Cell 1.</li>
+<li><strong>Every table skipped on the second run</strong>: correct. There is no new batch until Step 6.</li>
+<li><strong>Bronze doubled to about 1,224 members</strong>: someone ran the old <code>nb_bronze_ingest_v1</code> or set <code>load_mode</code> wrong. Run this notebook once with <code>load_mode = 'full'</code> to rebuild bronze from every file.</li>
+</ul>
+
+<h2 id="step5">Step 5: Silver, MERGE instead of overwrite</h2>
+<p><strong>Purpose:</strong> clean only the new bronze rows and merge them into silver. <strong>Time:</strong> 10 minutes.</p>
+<p>The cleaning and quarantine rules are exactly those of Session 1. What changes is <strong>which rows</strong> are cleaned and <strong>how</strong> they are saved:</p>
+<ol>
+<li>Read only bronze rows whose <code>_batch_id</code> is after the silver watermark.</li>
+<li>Clean them with the Session 1 rules.</li>
+<li>Keep the <strong>newest</strong> row per key (a batch can hold the same member twice; the latest batch wins).</li>
+<li>Check referential integrity; bad rows go to the reject table.</li>
+<li><strong>MERGE</strong> the good rows: insert new keys, update keys whose values really changed, leave the rest alone.</li>
+<li>Move the watermark, write the run log.</li>
+</ol>
+<h3>5.1 Replace the cells</h3>
+<p>Open <code>nb_silver_clean</code>, delete all its cells, and add these. Toggle the first one as the parameter cell, as in Step 4.</p>
+{{code:nb_silver_clean:params}}
+{{code:nb_silver_clean:run}}
+<p><strong>Cell 1: the Session 1 helpers</strong>, unchanged except that <code>bronze()</code> and <code>save_silver()</code> are gone.</p>
+{{code:nb_silver_clean:1}}
+<p><strong>Cell 2: the cleaning rules.</strong> Session 1 Cells 2 to 5, each now a function. The only addition is <code>*AUDIT_COLUMNS</code>, carried along to pick the newest row.</p>
+{{code:nb_silver_clean:2}}
+<p><strong>Cell 3: the quarantine rules</strong>, and the two maps that say how each table is cleaned and checked.</p>
+{{code:nb_silver_clean:3}}
+<p><strong>Cell 4: load one table.</strong> This is the heart of the session.</p>
+{{code:nb_silver_clean:4}}
+<ul>
+<li><code>merge_upsert</code> (in <code>nb_common</code>) updates a row only if a business column really changed. Re-running a batch writes nothing, and the change data feed records only real changes.</li>
+<li>Rejects: a full load replaces the reject table, an incremental load adds the new rejects.</li>
+<li>The first run, and any run with <code>full</code>, rebuilds silver from all of bronze and switches the change data feed on. Full and incremental must give the <strong>same</strong> silver; Step 10 proves it.</li>
+</ul>
+<p><strong>Cell 5: run every active table</strong>, in <code>load_order</code>: members and events before registrations and dues, so a new member's first registration is not rejected as unknown.</p>
+{{code:nb_silver_clean:5}}
+<p><strong>Cell 6: why were rows rejected?</strong> Unchanged from Session 1.</p>
+{{code:nb_silver_clean:6}}
+<h3>5.2 Run it</h3>
+<p>Select <strong>Run all</strong>. Like bronze, this first run is <strong>full</strong>: silver is rebuilt from all of bronze with the Session 1 rules, the change data feed is switched on, and the watermark is set.</p>
+<p><strong>You should see:</strong> one run-log row per table with load type <code>full</code>. Run it a second time: every table is <code>skipped</code>.</p>
+<p><strong>Checkpoint 5.</strong> Silver has the same row counts as after Session 1 (600 members, 20 events). <code>etl_watermark</code> has eight rows: four for bronze, four for silver.</p>
+
+<h3>If something goes wrong</h3>
+<ul>
+<li><strong>Cannot perform Merge as multiple source rows matched</strong>: the newest-row step was skipped. Check Cell 4 calls <code>latest_per_key</code>.</li>
+<li><strong>No cleaning rules for 'x'</strong>: a table in <code>etl_config</code> has no function in <code>CLEANERS</code>. Metadata says <em>which</em> tables; code still says <em>how</em> each is cleaned.</li>
+</ul>
+
+<h2 id="step6">Step 6: The AMS sends a batch, and the first incremental run</h2>
 <p><strong>Purpose:</strong> create the first daily batch: new members, changed members and some bad rows. <strong>Time:</strong> 5 minutes.</p>
 <p>Open <code>nb_generate_increment</code>. The parameters cell at the top says what to send:</p>
 {{code:nb_generate_increment:params}}
@@ -225,98 +300,25 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td>registrations</td><td>136</td><td>3</td><td>120</td><td>10</td><td>3</td></tr>
 <tr><td>dues_payments</td><td>74</td><td>2</td><td>70</td><td>0</td><td>2</td></tr>
 </tbody></table></div>
-<h3>4.1 Find the changes (2-minute exercise)</h3>
+<h3>6.1 Find the changes (2-minute exercise)</h3>
 <p>In <code>lh_bronze</code>, open <strong>Files</strong>, then <code>landing</code>, <code>incremental</code>, <code>2026-11-15</code>, and preview <code>members.csv</code>. Find a member ID at or below <code>M00600</code>: that member already exists, so this row is a <strong>change</strong>. What changed? (Hint: compare the status with <code>dim_member</code> in your report.)</p>
-<p><strong>Checkpoint 4.</strong> <code>Files/landing/incremental/2026-11-15/</code> holds four CSV files. Your Session 1 files in <code>Files/landing</code> are untouched.</p>
-
-<h2 id="step5">Step 5: Bronze, append only what is new</h2>
-<p><strong>Purpose:</strong> change <code>nb_bronze_ingest</code> so it reads only batch folders it has not seen and appends them. <strong>Time:</strong> 8 minutes.</p>
-<div class="tw"><table><thead><tr><th>load_type</th><th>Reads</th><th>Writes</th></tr></thead><tbody>
-<tr><td><code>incremental</code> (default)</td><td>Batch folders after the bronze watermark</td><td>Append</td></tr>
-<tr><td><code>full</code></td><td>The Session 1 file plus every batch folder</td><td>Overwrite (the Session 1 behaviour)</td></tr>
+<h3>6.2 Load the batch</h3>
+<p>Run <code>nb_bronze_ingest</code>, then <code>nb_silver_clean</code> (<strong>Run all</strong> in each). This time both run <strong>incremental</strong>: bronze appends only the <code>2026-11-15</code> folder, and silver cleans only those rows and MERGEs them.</p>
+<p><strong>You should see</strong> in silver's run log the numbers that the generator predicted:</p>
+<div class="tw"><table><thead><tr><th>table_name</th><th>rows_read</th><th>rows_inserted</th><th>rows_updated</th><th>rows_rejected</th><th>message</th></tr></thead><tbody>
+<tr><td>members</td><td>47</td><td>30</td><td>15</td><td>0</td><td>2 duplicates removed</td></tr>
+<tr><td>events</td><td>3</td><td>2</td><td>1</td><td>0</td><td>0 duplicates removed</td></tr>
+<tr><td>registrations</td><td>136</td><td>120</td><td>10</td><td>3</td><td>3 duplicates removed</td></tr>
+<tr><td>dues_payments</td><td>74</td><td>70</td><td>0</td><td>2</td><td>2 duplicates removed</td></tr>
 </tbody></table></div>
-<h3>5.1 Replace the cells</h3>
-<p>Open <code>nb_bronze_ingest</code>. Delete all its cells, then add these cells in order.</p>
-<p><strong>Parameters cell.</strong> Paste this, then open the cell's <strong>...</strong> menu and select <strong>Toggle parameter cell</strong>. A pipeline can now pass values in.</p>
-{{code:nb_bronze_ingest:params}}
-<p><strong>Shared helpers.</strong> A cell of its own, with only this line:</p>
-{{code:nb_bronze_ingest:run}}
-<p><strong>Cell 1: which files to read.</strong></p>
-{{code:nb_bronze_ingest:1}}
-<p><strong>Cell 2: read and append.</strong> The same text-only read as Session 1, with one new audit column.</p>
-{{code:nb_bronze_ingest:2}}
-<ul>
-<li><code>_metadata.file_path</code> replaces <code>input_file_name()</code>: it is the current way to get the source file, and it is not deprecated.</li>
-<li><code>_batch_id</code> comes from the folder name, so every bronze row says which batch it arrived in.</li>
-<li>The watermark is set <strong>after</strong> <code>write_table</code> succeeds. If the write fails, the next run reads the same folders again.</li>
-</ul>
-<p><strong>Cell 3: run every active table.</strong> The table list comes from <code>etl_config</code>, not from the code.</p>
-{{code:nb_bronze_ingest:3}}
-<p><strong>Cell 4: rows per batch.</strong></p>
-{{code:nb_bronze_ingest:4}}
-<h3>5.2 Run it</h3>
-<p>Select <strong>Run all</strong>.</p>
-<p><strong>You should see:</strong> one run-log row per table with status <code>succeeded</code>, and per table a small table of rows per batch: the Session 1 rows (empty <code>_batch_id</code>) plus the new batch, for example 612 and 47 for members.</p>
-<p>Now select <strong>Run all</strong> again. Every table says <code>skipped</code>, "no new files". That is the watermark at work: the second run is safe and adds nothing.</p>
-<p><strong>Checkpoint 5.</strong> Bronze grew by exactly the batch: members about 659 rows (612 + 47), events 24, registrations about 1,975, dues payments about 2,790. A second run changes nothing.</p>
+<p>Run both again: every table is <code>skipped</code>.</p>
+<p><strong>Checkpoint 6.</strong> Bronze grew by exactly the batch: members about 659 rows (612 + 47), events 24, registrations about 1,975, dues payments about 2,790. Silver members has 630 rows (600 + 30) and events 22; registrations grew by 120. The reject tables gained 3 and 2 rows.</p>
 <h3>If something goes wrong</h3>
 <ul>
-<li><strong>name 'read_config' is not defined</strong>: the <code>%run nb_common</code> cell did not run. It must be a cell of its own, run before Cell 1.</li>
-<li><strong>Every table skipped on the first run</strong>: no batch folder yet. Run Step 4 first.</li>
-<li><strong>Bronze doubled to about 1,224 members</strong>: someone ran the old <code>nb_bronze_ingest_v1</code> or set <code>load_mode</code> wrong. Run this notebook once with <code>load_mode = 'full'</code> to rebuild bronze from every file.</li>
+<li><strong>Silver shows load type full and large numbers</strong>: the batch was generated before bronze and silver had their first run, so it was part of the full load. Nothing is wrong: carry on, and Step 8 sends a second batch that loads incrementally.</li>
+<li><strong>A table shows 0 inserted and 0 updated but rows_read is not 0</strong>: those rows were already in silver with the same values. That is correct: MERGE left them alone.</li>
 </ul>
 
-<h2 id="step6">Step 6: Silver, MERGE instead of overwrite</h2>
-<p><strong>Purpose:</strong> clean only the new bronze rows and merge them into silver. <strong>Time:</strong> 10 minutes.</p>
-<p>The cleaning and quarantine rules are exactly those of Session 1. What changes is <strong>which rows</strong> are cleaned and <strong>how</strong> they are saved:</p>
-<ol>
-<li>Read only bronze rows with <code>_ingested_at</code> after the silver watermark.</li>
-<li>Clean them with the Session 1 rules.</li>
-<li>Keep the <strong>newest</strong> row per key (a batch can hold the same member twice; the latest batch wins).</li>
-<li>Check referential integrity; bad rows go to the reject table.</li>
-<li><strong>MERGE</strong> the good rows: insert new keys, update keys whose values really changed, leave the rest alone.</li>
-<li>Move the watermark, write the run log.</li>
-</ol>
-<h3>6.1 Replace the cells</h3>
-<p>Open <code>nb_silver_clean</code>, delete all its cells, and add these. Toggle the first one as the parameter cell, as in Step 5.</p>
-{{code:nb_silver_clean:params}}
-{{code:nb_silver_clean:run}}
-<p><strong>Cell 1: the Session 1 helpers</strong>, unchanged except that <code>bronze()</code> and <code>save_silver()</code> are gone.</p>
-{{code:nb_silver_clean:1}}
-<p><strong>Cell 2: the cleaning rules.</strong> Session 1 Cells 2 to 5, each now a function. The only addition is <code>*AUDIT_COLUMNS</code>, carried along to pick the newest row.</p>
-{{code:nb_silver_clean:2}}
-<p><strong>Cell 3: the quarantine rules</strong>, and the two maps that say how each table is cleaned and checked.</p>
-{{code:nb_silver_clean:3}}
-<p><strong>Cell 4: process one table.</strong> This is the heart of the session.</p>
-{{code:nb_silver_clean:4}}
-<ul>
-<li><code>merge_upsert</code> (in <code>nb_common</code>) updates a row only if a business column really changed. Re-running a batch writes nothing, and the change data feed records only real changes.</li>
-<li>Rejects stay current: new rejects are added, and a key that is now valid leaves the reject table.</li>
-<li>With <code>full</code>, silver is rebuilt from all of bronze, newest row per key. Full and incremental must give the <strong>same</strong> silver; Step 10 proves it.</li>
-</ul>
-<p><strong>Cell 5: run every active table</strong>, in <code>load_order</code>: members and events before registrations and dues, so a new member's first registration is not rejected as unknown.</p>
-{{code:nb_silver_clean:5}}
-<p><strong>Cell 6: data quality for this run.</strong> Session 1 reconciled bronze against silver. With incremental loads, every row read is accounted for as duplicate, inserted, updated, unchanged or rejected.</p>
-{{code:nb_silver_clean:6}}
-<p><strong>Cell 7: why were rows rejected?</strong> Unchanged from Session 1.</p>
-{{code:nb_silver_clean:7}}
-<h3>6.2 Run it</h3>
-<p>Select <strong>Run all</strong>.</p>
-<p><strong>You should see</strong> in Cell 6 the numbers that the generator predicted in Step 4:</p>
-<div class="tw"><table><thead><tr><th>table_name</th><th>rows_read</th><th>rows_duplicate</th><th>rows_inserted</th><th>rows_updated</th><th>rows_unchanged</th><th>rows_rejected</th></tr></thead><tbody>
-<tr><td>members</td><td>47</td><td>2</td><td>30</td><td>15</td><td>0</td><td>0</td></tr>
-<tr><td>events</td><td>3</td><td>0</td><td>2</td><td>1</td><td>0</td><td>0</td></tr>
-<tr><td>registrations</td><td>136</td><td>3</td><td>120</td><td>10</td><td>0</td><td>3</td></tr>
-<tr><td>dues_payments</td><td>74</td><td>2</td><td>70</td><td>0</td><td>0</td><td>2</td></tr>
-</tbody></table></div>
-<p>Run it a second time: every table is <code>skipped</code>.</p>
-<p><strong>Checkpoint 6.</strong> Silver members has 630 rows (600 + 30) and events 22. Registrations grew by 120. The reject tables gained 3 and 2 rows.</p>
-<h3>If something goes wrong</h3>
-<ul>
-<li><strong>Cannot perform Merge as multiple source rows matched</strong>: the newest-row step was skipped. Check Cell 4 calls <code>latest_per_key</code>.</li>
-<li><strong>A table shows 0 inserted and 0 updated but rows_read is not 0</strong>: those rows were already in silver with the same values. That is correct; they count as unchanged.</li>
-<li><strong>No cleaning rules for 'x'</strong>: a table in <code>etl_config</code> has no function in <code>CLEANERS</code>. Metadata says <em>which</em> tables; code still says <em>how</em> each is cleaned.</li>
-</ul>
 
 <h2 id="step7">Step 7: Gold, small changes, full rebuild</h2>
 <p><strong>Purpose:</strong> make gold config-driven and logged, and remove the hardcoded calendar, without changing its logic. <strong>Time:</strong> 5 minutes.</p>
@@ -343,7 +345,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <p><strong>You should see:</strong> <code>lh_gold: dim_member 630 rows</code> and <code>dim_event 22 rows</code>. <code>dim_date</code> still has 2,922 rows, because the data runs from 2019 to 2026.</p>
 <h3>7.2 Check the report</h3>
 <p>Open <code>rpt_riverbend_membership</code>. Your semantic model is in Direct Lake mode, so it reads the new gold tables on its own. <strong>Active Members</strong> changed: 30 new members joined, and 15 members switched between Active and Lapsed. Refresh the report if the numbers have not moved yet.</p>
-<p><strong>Checkpoint 7.</strong> Bronze, silver and gold all hold the first batch, and the report shows it. Nothing was rebuilt in bronze or silver.</p>
+<p><strong>Checkpoint 7.</strong> Bronze, silver and gold all hold the first batch, and the report shows it. Bronze and silver loaded only the batch; gold was rebuilt.</p>
 
 <h2 id="step8">Step 8: The pipeline, with parameters</h2>
 <p><strong>Purpose:</strong> let the pipeline pass a run id and a load mode to the notebooks, then process a second batch end to end. <strong>Time:</strong> 10 minutes. In the session this is a demo; try it afterwards.</p>
@@ -370,7 +372,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <div class="code"><button>Copy</button><pre><code>%run nb_common</code></pre></div>
 <div class="code"><button>Copy</button><pre><code>display(read_table('bronze', RUN_LOG_TABLE)
         .groupBy('run_id', 'layer', 'status')
-        .agg(F.min('started_at').alias('started'), F.sum('rows_read').alias('rows_read'),
+        .agg(F.min('logged_at').alias('started'), F.sum('rows_read').alias('rows_read'),
              F.sum('rows_inserted').alias('inserted'), F.sum('rows_updated').alias('updated'))
         .orderBy(F.desc('started'), 'layer'))</code></pre></div>
 <p>Paste these two cells into a new notebook (or at the end of <code>nb_cdf_explore</code>). The <code>run_id</code> is the pipeline's own RunId, so you can match every row to the run in <strong>Monitor</strong>.</p>
@@ -385,7 +387,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 
 <h2 id="step9">Step 9: The change data feed</h2>
 <p><strong>Purpose:</strong> see exactly which rows changed in silver, and how. <strong>Time:</strong> 12 minutes.</p>
-<p>A Delta table normally stores only the <strong>current</strong> rows. With the change data feed (CDF) switched on, Delta also records <strong>every row that changed</strong>, like Track Changes in a document. You switched it on in Step 3, and every MERGE since then was recorded.</p>
+<p>A Delta table normally stores only the <strong>current</strong> rows. With the change data feed (CDF) switched on, Delta also records <strong>every row that changed</strong>, like Track Changes in a document. Silver switched it on after its first full run in Step 5, and every MERGE since then was recorded.</p>
 <div class="tw"><table><thead><tr><th><code>_change_type</code></th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>insert</code></td><td>A new row</td></tr>
 <tr><td><code>update_preimage</code></td><td>The row <strong>before</strong> an update</td></tr>
@@ -412,7 +414,6 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li>CDF records changes only <strong>from the moment you switch it on</strong>. It does not reconstruct the past.</li>
 <li>Old change files are removed when the table is cleaned up with <code>VACUUM</code> (by default, files older than seven days). CDF is for reading <strong>recent</strong> changes, not for keeping history forever. For full history, keep the changes in a table of their own.</li>
 </ul>
-<p><strong>Stretch (Cell 8):</strong> lists the members that an incremental gold refresh would touch: changed members plus members with new registrations or dues. That is how gold could go incremental when it grows: read each silver table's change feed since the version it last processed, stored as a watermark, exactly like bronze and silver do today.</p>
 <p><strong>Checkpoint 9.</strong> You can say, for any silver table, how many rows each run inserted and updated, show a member's values before and after, and read the table as it was before the batches.</p>
 
 <h2 id="step10">Step 10: Metadata-driven in action</h2>
@@ -472,14 +473,14 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <h2 id="step12">Step 12: Ten standard practices</h2>
 <p>Take these to your next project. Each one was in today's lab.</p>
 <div class="tw"><table><thead><tr><th>#</th><th>Practice</th><th>Where you saw it</th></tr></thead><tbody>
-<tr><td>1</td><td>Keep bronze raw and append-only, with audit columns</td><td><code>_ingested_at</code>, <code>_source_file</code>, <code>_batch_id</code> (Step 5)</td></tr>
-<tr><td>2</td><td>Load incrementally where the volume is; rebuild where it is small</td><td>Bronze and silver incremental, gold full (Steps 5 to 7)</td></tr>
-<tr><td>3</td><td>MERGE on the business key; keep the newest row per key first; update only real changes</td><td><code>latest_per_key</code>, <code>merge_upsert</code> (Step 6)</td></tr>
-<tr><td>4</td><td>Move the watermark only after the write succeeds</td><td><code>set_watermark</code> after <code>write_table</code> (Steps 5, 6)</td></tr>
-<tr><td>5</td><td>Make every run safe to re-run</td><td>Second runs are skipped; MERGE never duplicates (Steps 5, 6, 8)</td></tr>
+<tr><td>1</td><td>Keep bronze raw and append-only, with audit columns</td><td><code>_ingested_at</code>, <code>_source_file</code>, <code>_batch_id</code> (Step 4)</td></tr>
+<tr><td>2</td><td>Load incrementally where the volume is; rebuild where it is small</td><td>Bronze and silver incremental, gold full (Steps 4 to 7)</td></tr>
+<tr><td>3</td><td>MERGE on the business key; keep the newest row per key first; update only real changes</td><td><code>latest_per_key</code>, <code>merge_upsert</code> (Step 5)</td></tr>
+<tr><td>4</td><td>Move the watermark only after the write succeeds</td><td><code>set_watermark</code> after <code>write_table</code> (Steps 4, 5)</td></tr>
+<tr><td>5</td><td>Make every run safe to re-run</td><td>Second runs are skipped; MERGE never duplicates (Steps 4 to 6, 8)</td></tr>
 <tr><td>6</td><td>No hardcoded values: environment settings in a variable library, table settings in a config table, shared code in one notebook</td><td><code>vl_riverbend</code>, <code>etl_config</code>, <code>nb_common</code> (Steps 2, 3)</td></tr>
 <tr><td>7</td><td>Drive pipelines from metadata: add, pause or switch a table with a row, not a code change</td><td><code>is_active</code>, <code>load_type</code> (Step 10)</td></tr>
-<tr><td>8</td><td>Quarantine bad rows with a reason, and account for every row</td><td>Reject tables, Cell 6 reconciliation (Step 6)</td></tr>
+<tr><td>8</td><td>Quarantine bad rows with a reason, and account for every row</td><td>Reject tables with a reason, <code>rows_rejected</code> in the run log (Steps 5, 6)</td></tr>
 <tr><td>9</td><td>Log every run and alert a person on failure</td><td><code>etl_run_log</code>, pipeline run id, On failure alert (Step 8)</td></tr>
 <tr><td>10</td><td>Separate Dev, Test and Prod workspaces, with Git, deployment pipelines and a written naming standard</td><td>Step 11</td></tr>
 </tbody></table></div>
@@ -494,7 +495,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td>Every table skipped</td><td>No new batch since the last run</td><td>Run <code>nb_generate_increment</code> with a later <code>batch_date</code></td></tr>
 <tr><td>Batch already exists</td><td>The same <code>batch_date</code> was generated before</td><td>Use a later date, or set <code>overwrite = True</code> if the batch was never loaded</td></tr>
 <tr><td>Bronze row counts doubled</td><td>An old Session 1 notebook ran, or a full reload was appended</td><td>Run bronze once with <code>load_mode = 'full'</code>, then silver with <code>load_mode = 'full'</code></td></tr>
-<tr><td>MERGE fails: multiple source rows matched</td><td>Duplicates reached the MERGE</td><td>Check <code>latest_per_key</code> runs before the MERGE (Step 6, Cell 4)</td></tr>
+<tr><td>MERGE fails: multiple source rows matched</td><td>Duplicates reached the MERGE</td><td>Check <code>latest_per_key</code> runs before the MERGE (Step 5, Cell 4)</td></tr>
 <tr><td>CDF: no changes recorded yet</td><td>No MERGE since CDF was switched on</td><td>Generate a batch and run silver, then run <code>nb_cdf_explore</code> again</td></tr>
 <tr><td>Pipeline ignores <code>load_mode</code></td><td>Parameter cell not toggled, or names differ</td><td>Toggle the parameter cell; names must match exactly</td></tr>
 <tr><td>Report numbers did not change</td><td>Direct Lake has not picked up the new version yet</td><td>Refresh the report, or the semantic model from the workspace</td></tr>
@@ -506,10 +507,10 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <p>To repeat the lab from Step 4:</p>
 <ol>
 <li>In <code>lh_bronze</code>, delete the folder <code>Files/landing/incremental</code>.</li>
-<li>Run <code>nb_bronze_ingest</code>, then <code>nb_silver_clean</code>, then <code>nb_gold_model</code>, each with <code>load_mode = 'full'</code> where it has one. Everything is back to the Session 1 data.</li>
 <li>Clear the watermarks in a notebook cell after <code>%run nb_common</code>:</li>
 </ol>
-<div class="code"><button>Copy</button><pre><code>spark.sql(f"DELETE FROM delta.`{table_path('bronze', WATERMARK_TABLE)}`")</code></pre></div>
+<div class="code"><button>Copy</button><pre><code>spark.sql(f"DELETE FROM delta.`{table_path('bronze', WATERMARK_TABLE)}`")   # no watermark = next run is full</code></pre></div>
+<p>The next run of bronze and silver is full again and puts everything back to the Session 1 data. Then continue from Step 4.2.</p>
 
 <h2>Conclusion and resources</h2>
 <p>Your pipeline now does what production pipelines do: it processes only what changed, records what it did, runs the same in every environment and can be re-run without fear. The report did not change at all, and that is the point: the board sees the same trusted numbers, delivered for a fraction of the work.</p>
@@ -523,7 +524,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 </tbody></table></div>
 <h3>Where to go next</h3>
 <ul>
-<li><strong>Incremental gold:</strong> read each silver table's change feed from a stored version and refresh only the affected members (the stretch cell in Step 9).</li>
+<li><strong>Incremental gold:</strong> read each silver table's change feed from a stored version and refresh only the affected members.</li>
 <li><strong>Reprocess rejects:</strong> a registration rejected as <code>unknown_member</code> can become valid when the member arrives in a later batch. Re-check open rejects on every run.</li>
 <li><strong>Schema changes:</strong> decide what happens when the AMS adds a column: allow it (<code>mergeSchema</code>, as bronze does) or stop and alert.</li>
 <li><strong>Real sources:</strong> replace the generated files with a Copy activity or a mirrored database, and use Lookup and ForEach for many tables.</li>

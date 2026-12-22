@@ -14,16 +14,16 @@
 # # nb_bronze_ingest (Session 2): load only the new batches
 # **What changed since Session 1**
 # - No hardcoded names: lakehouses and folders come from `vl_riverbend`, the table list from `etl_config`.
-# - **Incremental** (default): read only batch folders newer than the bronze watermark and **append** them.
-# - **Full**: re-read every file ever received (Session 1 files + all batches) and **overwrite**, the Session 1 behaviour.
-# - New audit column `_batch_id`; every table is logged in `etl_run_log`.
+# - **Incremental**: read only the batch folders newer than the watermark and **append** them.
+# - **Full**: re-read every file ever received (Session 1 files + all batches) and **overwrite**.
+# - The first run is always full (no table or no watermark yet). Every table is logged in `etl_run_log`.
 # 
 # Bronze is still raw: every column stays text, nothing is cleaned here.
 
 # PARAMETERS CELL ********************
 
 run_id = 'manual'       # the pipeline passes @pipeline().RunId
-load_mode = 'config'    # config = each table's load_type in etl_config | full | incremental (override for this run)
+load_mode = 'config'    # config = each table's load_type in etl_config | full | incremental
 
 # METADATA ********************
 
@@ -45,32 +45,24 @@ load_mode = 'config'    # config = each table's load_type in etl_config | full |
 
 # CELL ********************
 
-# Cell 1: decide which files to read for one table.
-RUN_ID = resolve_run_id(run_id)
+# Cell 1: which batches to read, and where each file is.
+RUN_ID = resolve_run_id(run_id)                                           # one id for every log row of this run
 
 
-def list_batch_folders():
-    """Batch folders under the incremental landing folder, oldest first (names are YYYY-MM-DD)."""
-    root = files_path(SETTINGS['incremental_folder'])
-    if not path_exists(root):                                                 # no batch sent yet
+def batch_folders():
+    """Batch folder names under Files/landing/incremental, oldest first."""
+    root = files_path(SETTINGS['incremental_folder'])                     # e.g. .../Files/landing/incremental
+    if not path_exists(root):                                             # no batch has arrived yet
         return []
-    names = [e.name.strip('/') for e in notebookutils.fs.ls(root) if e.isDir]
-    return sorted(n for n in names if BATCH_FOLDER_PATTERN.match(n))           # ignore anything else
+    names = [entry.name.strip('/') for entry in notebookutils.fs.ls(root)]   # every folder name in it
+    return sorted(n for n in names if BATCH_FOLDER_PATTERN.match(n))      # keep YYYY-MM-DD names, oldest first
 
 
-def source_files(config_row, load_type, watermark):
-    """Return (paths to read, batches covered). Full = every file; incremental = batches after the watermark."""
-    batches = list_batch_folders()
-    if load_type == 'incremental':
-        batches = [b for b in batches if watermark is None or b > watermark]   # only what we have not read yet
-    paths = []
-    if load_type == 'full':                                                   # full also re-reads the Session 1 file
-        initial = files_path(f"{SETTINGS['landing_folder']}/{config_row['source_file']}")
-        paths += [initial] if path_exists(initial) else []
-    for batch in batches:                                                     # a batch may not contain every file
-        candidate = files_path(f"{SETTINGS['incremental_folder']}/{batch}/{config_row['source_file']}")
-        paths += [candidate] if path_exists(candidate) else []
-    return paths, batches
+def batch_file(batch, source_file):
+    """Path of a table's file in a batch. The Session 1 file sits in the landing folder itself."""
+    if batch == INITIAL_BATCH:
+        return files_path(f"{SETTINGS['landing_folder']}/{source_file}")              # Files/landing/members.csv
+    return files_path(f"{SETTINGS['incremental_folder']}/{batch}/{source_file}")      # .../2026-11-15/members.csv
 
 # METADATA ********************
 
@@ -81,39 +73,38 @@ def source_files(config_row, load_type, watermark):
 
 # CELL ********************
 
-# Cell 2: read the files exactly as they arrived and add the audit columns.
-def read_raw(paths):
-    """Read CSVs as text and add _ingested_at, _source_file and _batch_id."""
-    batch_from_path = F.regexp_extract(F.col('_source_file'), r'/(\d{4}-\d{2}-\d{2})/[^/]+$', 1)
-    return (spark.read.format('csv')
-            .option('header', True)
-            .option('inferSchema', False)                                     # keep everything as text
-            .load(paths)
-            .withColumn('_ingested_at', F.current_timestamp())                # when did we load it?
-            .withColumn('_source_file', F.col('_metadata.file_path'))         # which file did it come from?
-            .withColumn('_batch_id', F.when(batch_from_path == '', F.lit(INITIAL_BATCH_ID)).otherwise(batch_from_path)))
+# Cell 2: load one table.
+def read_batch(path, batch):
+    """Read one CSV exactly as it arrived (all text) and add the audit columns."""
+    return (spark.read.option('header', True).csv(path)                   # header row = column names
+            .withColumn('_ingested_at', F.current_timestamp())            # when we loaded it
+            .withColumn('_source_file', F.lit(path))                      # which file it came from
+            .withColumn('_batch_id', F.lit(batch)))                       # which batch it belongs to
 
 
-def ingest_to_bronze(config_row, load_type):
-    """Load one table: append new batches (incremental) or rebuild from every file (full)."""
-    table, started = config_row['table_name'], now_utc()
-    if load_type == 'incremental' and not table_exists('bronze', table):    # very first load: nothing to append to
-        logger.info('bronze.%s does not exist yet: first load runs in full', table)
+def load_bronze(config_row, load_type):
+    """Full: read every batch and overwrite. Incremental: read batches after the watermark and append."""
+    table = config_row.table_name
+    watermark = get_watermark(table, 'bronze')                            # last batch loaded, or None
+    if watermark is None or not table_exists('bronze', table):            # first run: nothing to append to
         load_type = 'full'
-    watermark = get_watermark(table, 'bronze')
-    paths, batches = source_files(config_row, load_type, watermark)
-    if not paths:                                                             # nothing new: skip, do not fail
-        log_run(RUN_ID, 'bronze', table, load_type, 'skipped', started, watermark_from=watermark,
-                watermark_to=watermark, message='no new files')
+    if load_type == 'full':
+        batches = [INITIAL_BATCH] + batch_folders()                       # everything ever received
+    else:
+        batches = [b for b in batch_folders() if b > watermark]           # only batches newer than the bookmark
+    batches = [b for b in batches if path_exists(batch_file(b, config_row.source_file))]   # skip missing files
+    if not batches:                                                       # nothing new: log it, do not fail
+        log_run(RUN_ID, 'bronze', table, load_type, 'skipped', message='no new files')
         return
-    df = read_raw(paths).cache()                                              # read once, use for count and write
-    rows = df.count()
-    write_table(df, 'bronze', table, mode='overwrite' if load_type == 'full' else 'append')
-    df.unpersist()
-    new_watermark = max(batches) if batches else (watermark if load_type == 'incremental' else INITIAL_BATCH_ID)
-    set_watermark(table, 'bronze', new_watermark, RUN_ID)                     # only after the write succeeded
-    log_run(RUN_ID, 'bronze', table, load_type, 'succeeded', started, rows_read=rows, rows_inserted=rows,
-            watermark_from=watermark, watermark_to=new_watermark, message=f'{len(paths)} file(s)')
+
+    df = read_batch(batch_file(batches[0], config_row.source_file), batches[0])
+    for batch in batches[1:]:                                             # stack the other batches under the first
+        df = df.unionByName(read_batch(batch_file(batch, config_row.source_file), batch), allowMissingColumns=True)
+    rows = df.count()                                                     # rows read in this run
+
+    write_table(df, 'bronze', table, 'overwrite' if load_type == 'full' else 'append')
+    set_watermark(table, 'bronze', batches[-1])                           # bookmark = newest batch, after the write
+    log_run(RUN_ID, 'bronze', table, load_type, 'succeeded', read=rows, inserted=rows, message=f'batches {batches}')
 
 # METADATA ********************
 
@@ -124,32 +115,22 @@ def ingest_to_bronze(config_row, load_type):
 
 # CELL ********************
 
-# Cell 3: run every active table in etl_config. One failure does not stop the others, but fails the run.
-failures = []
+# Cell 3: load every active table in etl_config.
+run_all_tables('bronze', RUN_ID, load_mode, load_bronze)
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# Cell 4: what bronze holds now: rows per batch for each table.
 for config_row in read_config():
-    load_type = resolve_load_type(config_row, load_mode)
-    try:
-        ingest_to_bronze(config_row, load_type)
-    except Exception as exc:
-        failures.append(config_row['table_name'])
-        log_run(RUN_ID, 'bronze', config_row['table_name'], load_type, 'failed', now_utc(), message=str(exc))
-
-show_run_log(RUN_ID)
-raise_if_failures(failures)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-# Cell 4: look at what bronze holds now, rows per batch for each table.
-for table in [c['table_name'] for c in read_config()]:
-    print(table)
-    display(read_table('bronze', table).groupBy('_batch_id').count().orderBy('_batch_id'))
+    print(config_row.table_name)
+    display(read_table('bronze', config_row.table_name).groupBy('_batch_id').count().orderBy('_batch_id'))
 
 # METADATA ********************
 

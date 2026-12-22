@@ -16,9 +16,7 @@ run_id = 'manual'       # the pipeline passes @pipeline().RunId
 
 # %%
 # Cell 1: setup. Same helper names as Session 1, so Cells 2 to 8 do not change.
-from pyspark.sql.window import Window
-
-RUN_ID = resolve_run_id(run_id)
+RUN_ID = resolve_run_id(run_id)                                  # one id for every log row of this run
 
 
 def silver(table_name):
@@ -28,14 +26,13 @@ def silver(table_name):
 
 def save_gold(df, table_name):
     """Rebuild a gold table, print its row count and log it."""
-    started = now_utc()
     try:
-        write_table(df, 'gold', table_name, 'overwrite')
-        n = read_table('gold', table_name).count()
-        print(f'lh_gold: {table_name:24s} {n:>7,} rows')
-        log_run(RUN_ID, 'gold', table_name, 'full', 'succeeded', started, rows_inserted=n)
-    except Exception as exc:
-        log_run(RUN_ID, 'gold', table_name, 'full', 'failed', started, message=str(exc))
+        write_table(df, 'gold', table_name, 'overwrite')         # gold is always a full rebuild
+        rows = read_table('gold', table_name).count()            # count what was saved
+        print(f'lh_gold: {table_name:24s} {rows:>7,} rows')
+        log_run(RUN_ID, 'gold', table_name, 'full', 'succeeded', inserted=rows)
+    except Exception as exc:                                     # log the failure, then stop the notebook
+        log_run(RUN_ID, 'gold', table_name, 'full', 'failed', message=str(exc))
         raise
 
 
@@ -65,9 +62,9 @@ save_gold(dim_event, 'dim_event')
 # Cell 4: dim_date. The range now comes from the data: 1 January of the first year to 31 December of the last.
 date_columns = [('members', 'join_date'), ('events', 'event_date'),
                 ('registrations', 'registration_date'), ('dues_payments', 'payment_date')]
-bounds = [silver(t).agg(F.min(c).alias('lo'), F.max(c).alias('hi')).first() for t, c in date_columns]
-first_year = min(b['lo'].year for b in bounds if b['lo'])
-last_year = max([b['hi'].year for b in bounds if b['hi']] + [now_utc().year])   # always cover the current year
+bounds = [silver(t).agg(F.min(c).alias('lo'), F.max(c).alias('hi')).first() for t, c in date_columns]   # earliest and latest date per table
+first_year = min(b['lo'].year for b in bounds if b['lo'])                          # earliest year in the data
+last_year = max([b['hi'].year for b in bounds if b['hi']] + [datetime.now().year]) # latest year, at least this year
 
 dim_date = (spark.sql(f"SELECT explode(sequence(to_date('{first_year}-01-01'), to_date('{last_year}-12-31'), interval 1 day)) AS date")
     .select(
