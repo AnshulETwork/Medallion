@@ -18,8 +18,7 @@ Medallion/
 ├── shared/
 │   ├── nb_common                      Session 2: shared helpers; creates the etl_ control tables
 │   ├── nb_generate_raw_data           Session 1: the four AMS export files
-│   ├── nb_generate_increment          Session 2: one daily batch of new and changed rows
-│   └── nb_cdf_explore                 Session 2: change data feed and time travel
+│   └── nb_generate_increment          Session 2: one daily batch of new and changed rows
 ├── pl_riverbend_medallion.DataPipeline   Bronze → Silver → Gold, load_mode parameter
 ├── vl_riverbend.VariableLibrary          lakehouse names and folders (no hardcoded values)
 └── workshop/                          not a Fabric item, ignored by the sync

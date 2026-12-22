@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Microsoft Fabric Hands-On Workshop, Session 2: Incremental Loading and Production Practices</title>
-<meta name="claude:search" content="A step-by-step workshop booklet for Microsoft Fabric that builds on a medallion lakehouse lab. Learners switch their bronze, silver and gold notebooks from full reloads to incremental loading with watermarks, Delta MERGE and the change data feed, move settings into a variable library and a config table, and finish with environments, naming and ten standard practices. Plain document style with copyable code blocks, checkpoints and troubleshooting tables.">
+<meta name="claude:search" content="A step-by-step workshop booklet for Microsoft Fabric that builds on a medallion lakehouse lab. Learners switch their bronze, silver and gold notebooks from full reloads to incremental loading with watermarks and Delta MERGE, move settings into a variable library and a config table, and finish with environments, naming and ten standard practices. Plain document style with copyable code blocks, checkpoints and troubleshooting tables.">
 <style>
 body{margin:0;background:#fff;color:#1f1e1d;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:720px;margin:0 auto;padding:40px 20px 80px}
@@ -41,7 +41,6 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <h3>What you'll learn</h3>
 <ul>
 <li><strong>Full vs. incremental loads:</strong> when to rebuild and when to load only what is new, using a watermark and Delta MERGE</li>
-<li><strong>Delta change data feed (CDF):</strong> how a Delta table records every insert and update, and how to read those changes</li>
 <li><strong>No hardcoded values:</strong> environment settings in a variable library, table settings in a config table</li>
 <li><strong>Metadata-driven pipelines:</strong> one notebook per layer, driven by a config table, with a run log</li>
 <li><strong>Environments and naming conventions:</strong> Dev, Test and Prod, Git, deployment pipelines and a written naming standard</li>
@@ -55,7 +54,6 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td><code>vl_riverbend</code> (new variable library)</td><td>Six settings: lakehouse names, folders, schema</td><td>5 minutes</td></tr>
 <tr><td><code>nb_common</code> (new, import)</td><td>Shared settings, logging and helpers for every notebook</td><td>Import</td></tr>
 <tr><td><code>nb_generate_increment</code> (new, import)</td><td>Plays the AMS: writes a daily batch</td><td>Import and run</td></tr>
-<tr><td><code>nb_cdf_explore</code> (new, import)</td><td>Hands-on with the change data feed and time travel</td><td>Import and run</td></tr>
 <tr><td><code>nb_bronze_ingest</code></td><td>Append only new batches</td><td>Replace the cells</td></tr>
 <tr><td><code>nb_silver_clean</code></td><td>Same cleaning rules, then MERGE instead of overwrite</td><td>Replace the cells</td></tr>
 <tr><td><code>nb_gold_model</code></td><td>Still a full rebuild; config-driven and logged</td><td>Replace 2 cells, add 2</td></tr>
@@ -71,7 +69,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td>Row counts printed, nothing stored</td><td>No history of what each run did</td><td>Run log <code>etl_run_log</code> (Steps 4 to 8)</td></tr>
 <tr><td><code>dim_date</code> range hardcoded to 2019–2026</td><td>The calendar silently stops working in January</td><td>Range taken from the data (Step 7)</td></tr>
 <tr><td>Pipeline with no parameters</td><td>No way to force a full reload or trace a run</td><td>Pipeline parameter and run id (Step 8)</td></tr>
-<tr><td>No environments, no source control</td><td>Changes go straight to what the board sees</td><td>Dev, Test, Prod and Git (Step 11)</td></tr>
+<tr><td>No environments, no source control</td><td>Changes go straight to what the board sees</td><td>Dev, Test, Prod and Git (Step 10)</td></tr>
 </tbody></table></div>
 
 <h3>Session plan (90 minutes)</h3>
@@ -80,10 +78,9 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td>0:05</td><td>Full vs. incremental</td><td>1</td><td>Talk</td></tr>
 <tr><td>0:15</td><td>No hardcoded values: variable library, config table</td><td>2, 3</td><td>Demo</td></tr>
 <tr><td>0:25</td><td>Incremental hands-on: bronze, silver, a batch, gold</td><td>4 to 7</td><td><strong>Hands-on</strong></td></tr>
-<tr><td>0:50</td><td>Change data feed and time travel</td><td>9</td><td><strong>Hands-on</strong></td></tr>
-<tr><td>1:02</td><td>Pipeline and metadata-driven in action</td><td>8, 10</td><td>Demo (try it after the session)</td></tr>
-<tr><td>1:10</td><td>Environments and naming</td><td>11</td><td>Demo</td></tr>
-<tr><td>1:17</td><td>Ten standard practices</td><td>12</td><td>Talk</td></tr>
+<tr><td>0:50</td><td>Pipeline and metadata-driven in action</td><td>8, 9</td><td>Demo (try it after the session)</td></tr>
+<tr><td>1:05</td><td>Environments and naming</td><td>10</td><td>Demo</td></tr>
+<tr><td>1:15</td><td>Ten standard practices</td><td>11</td><td>Talk</td></tr>
 <tr><td>1:25</td><td>Questions</td><td></td><td>Everyone</td></tr>
 </tbody></table></div>
 
@@ -98,17 +95,16 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li><a href="#step6">The AMS sends a batch</a></li>
 <li><a href="#step7">Gold: small changes, full rebuild</a></li>
 <li><a href="#step8">The pipeline, with parameters</a></li>
-<li><a href="#step9">The change data feed</a></li>
-<li><a href="#step10">Metadata-driven in action</a></li>
-<li><a href="#step11">Environments and naming</a></li>
-<li><a href="#step12">Ten standard practices</a></li>
+<li><a href="#step9">Metadata-driven in action</a></li>
+<li><a href="#step10">Environments and naming</a></li>
+<li><a href="#step11">Ten standard practices</a></li>
 </ol>
 
 <h2>Prerequisites</h2>
 <ul>
 <li>The Session 1 lab is complete: three lakehouses, four notebooks with data in bronze, silver and gold, the semantic model and the report. Run <code>pl_riverbend_medallion</code> once before the session so all tables are fresh.</li>
 <li>Your Fabric trial still has days left. Check under your profile picture, then <strong>Account manager</strong>. A trial lasts 60 days.</li>
-<li>You have the three notebook files <code>nb_common.ipynb</code>, <code>nb_generate_increment.ipynb</code> and <code>nb_cdf_explore.ipynb</code> from the session folder (<code>workshop/import</code>).</li>
+<li>You have the two notebook files <code>nb_common.ipynb</code> and <code>nb_generate_increment.ipynb</code> from the session folder (<code>workshop/import</code>).</li>
 </ul>
 <h3>Import the three new notebooks (before the session)</h3>
 <ol>
@@ -125,7 +121,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li>Repeat for <code>nb_silver_clean</code> (copy <code>nb_silver_clean_v1</code>) and <code>nb_gold_model</code> (copy <code>nb_gold_model_v1</code>).</li>
 <li>Close the copies. You edit the <strong>originals</strong>, because the pipeline points at them.</li>
 </ol>
-<p>In a real project, Git does this job: every change is a commit you can go back to. We cover that in Step 11.</p>
+<p>In a real project, Git does this job: every change is a commit you can go back to. We cover that in Step 10.</p>
 
 <h2 id="step1">Step 1: Full vs. incremental loads</h2>
 <p><strong>Purpose:</strong> understand the two ways to load data before changing any code. <strong>Time:</strong> 10 minutes.</p>
@@ -146,7 +142,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <div class="tw"><table><thead><tr><th>Layer</th><th>Session 1</th><th>Session 2</th></tr></thead><tbody>
 <tr><td>Source</td><td>Four big files in <code>Files/landing</code></td><td>Plus a small batch per day in <code>Files/landing/incremental/2026-11-15/</code></td></tr>
 <tr><td>Bronze</td><td>Overwrite from the four files</td><td>Append the new batch folders only, with <code>_batch_id</code></td></tr>
-<tr><td>Silver</td><td>Overwrite after cleaning</td><td>Clean the new rows, keep the newest per key, MERGE; change data feed on</td></tr>
+<tr><td>Silver</td><td>Overwrite after cleaning</td><td>Clean the new rows, keep the newest per key, MERGE</td></tr>
 <tr><td>Gold</td><td>Full rebuild</td><td>Full rebuild (seconds), config-driven and logged</td></tr>
 <tr><td>Report</td><td>Direct Lake</td><td>Unchanged: shows the new data on its own</td></tr>
 </tbody></table></div>
@@ -177,7 +173,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <tr><td><code>incremental_folder</code></td><td><code>Files/landing/incremental</code></td></tr>
 <tr><td><code>table_schema</code></td><td><code>dbo</code></td></tr>
 </tbody></table></div>
-<p><strong>You should see:</strong> the library with six variables and one value set, the default. In Step 11 we add a value set per environment.</p>
+<p><strong>You should see:</strong> the library with six variables and one value set, the default. In Step 10 we add a value set per environment.</p>
 <blockquote><p>If <strong>Variable library</strong> is not offered, your tenant has not enabled it yet. Carry on: <code>nb_common</code> falls back to the same six values and logs a warning. The lesson is the same: the names live in one place, not in every notebook.</p></blockquote>
 
 <h3>2.2 Look inside nb_common</h3>
@@ -201,7 +197,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <h3>3.1 They create themselves</h3>
 <p>There is nothing to run. The last cell of <code>nb_common</code> creates the three tables the first time any notebook loads it, and seeds <code>etl_config</code> with the four Session 1 tables:</p>
 {{code:nb_common:7}}
-<p>One more thing happens on its own: the first run of bronze and silver with the new code is always a <strong>full</strong> load, because there is no watermark yet. It rebuilds the tables, switches on the change data feed in silver (Step 9 explains it) and sets the first watermarks. From then on, loads are incremental.</p>
+<p>One more thing happens on its own: the first run of bronze and silver with the new code is always a <strong>full</strong> load, because there is no watermark yet. It rebuilds the tables and sets the first watermarks. From then on, loads are incremental.</p>
 <p><strong>Checkpoint 3.</strong> After Step 4 (the first notebook that loads <code>nb_common</code>), <code>lh_bronze</code> holds <code>etl_config</code> (4 rows), an empty <code>etl_watermark</code> and an empty <code>etl_run_log</code>.</p>
 <h3>If something goes wrong</h3>
 <ul>
@@ -269,16 +265,16 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <p><strong>Cell 4: load one table.</strong> This is the heart of the session.</p>
 {{code:nb_silver_clean:4}}
 <ul>
-<li><code>merge_upsert</code> (in <code>nb_common</code>) updates a row only if a business column really changed. Re-running a batch writes nothing, and the change data feed records only real changes.</li>
+<li><code>merge_upsert</code> (in <code>nb_common</code>) updates a row only if a business column really changed. Re-running a batch writes nothing.</li>
 <li>Rejects: a full load replaces the reject table, an incremental load adds the new rejects.</li>
-<li>The first run, and any run with <code>full</code>, rebuilds silver from all of bronze and switches the change data feed on. Full and incremental must give the <strong>same</strong> silver; Step 10 proves it.</li>
+<li>The first run, and any run with <code>full</code>, rebuilds silver from all of bronze. Full and incremental must give the <strong>same</strong> silver; Step 9 proves it.</li>
 </ul>
 <p><strong>Cell 5: run every active table</strong>, in <code>load_order</code>: members and events before registrations and dues, so a new member's first registration is not rejected as unknown.</p>
 {{code:nb_silver_clean:5}}
 <p><strong>Cell 6: why were rows rejected?</strong> Unchanged from Session 1.</p>
 {{code:nb_silver_clean:6}}
 <h3>5.2 Run it</h3>
-<p>Select <strong>Run all</strong>. Like bronze, this first run is <strong>full</strong>: silver is rebuilt from all of bronze with the Session 1 rules, the change data feed is switched on, and the watermark is set.</p>
+<p>Select <strong>Run all</strong>. Like bronze, this first run is <strong>full</strong>: silver is rebuilt from all of bronze with the Session 1 rules, and the watermark is set.</p>
 <p><strong>You should see:</strong> one run-log row per table with load type <code>full</code>. Run it a second time: every table is <code>skipped</code>.</p>
 <p><strong>Checkpoint 5.</strong> Silver has the same row counts as after Session 1 (600 members, 20 events). <code>etl_watermark</code> has eight rows: four for bronze, four for silver.</p>
 
@@ -375,7 +371,7 @@ th{background:#f4f4f2;font-weight:400;color:#555}
         .agg(F.min('logged_at').alias('started'), F.sum('rows_read').alias('rows_read'),
              F.sum('rows_inserted').alias('inserted'), F.sum('rows_updated').alias('updated'))
         .orderBy(F.desc('started'), 'layer'))</code></pre></div>
-<p>Paste these two cells into a new notebook (or at the end of <code>nb_cdf_explore</code>). The <code>run_id</code> is the pipeline's own RunId, so you can match every row to the run in <strong>Monitor</strong>.</p>
+<p>Paste these two cells into a new notebook. The <code>run_id</code> is the pipeline's own RunId, so you can match every row to the run in <strong>Monitor</strong>.</p>
 <p>The daily schedule from Session 1 is now safe and cheap: on a day without a batch, every table is skipped in seconds.</p>
 <p><strong>Checkpoint 8.</strong> The pipeline has a <code>load_mode</code> parameter, passes <code>run_id</code> to all three notebooks, and the run log shows the 2026-12-01 run followed by a run where everything was skipped.</p>
 <h3>If something goes wrong</h3>
@@ -385,54 +381,23 @@ th{background:#f4f4f2;font-weight:400;color:#555}
 <li><strong>The pipeline still runs an old notebook</strong>: if you re-imported a notebook, the activity points to the old item. Reselect the notebook in the activity's <strong>Settings</strong>.</li>
 </ul>
 
-<h2 id="step9">Step 9: The change data feed</h2>
-<p><strong>Purpose:</strong> see exactly which rows changed in silver, and how. <strong>Time:</strong> 12 minutes.</p>
-<p>A Delta table normally stores only the <strong>current</strong> rows. With the change data feed (CDF) switched on, Delta also records <strong>every row that changed</strong>, like Track Changes in a document. Silver switched it on after its first full run in Step 5, and every MERGE since then was recorded.</p>
-<div class="tw"><table><thead><tr><th><code>_change_type</code></th><th>Meaning</th></tr></thead><tbody>
-<tr><td><code>insert</code></td><td>A new row</td></tr>
-<tr><td><code>update_preimage</code></td><td>The row <strong>before</strong> an update</td></tr>
-<tr><td><code>update_postimage</code></td><td>The row <strong>after</strong> an update</td></tr>
-<tr><td><code>delete</code></td><td>A removed row</td></tr>
-</tbody></table></div>
-<p>Every change row also carries <code>_commit_version</code> (which write) and <code>_commit_timestamp</code> (when). Open <code>nb_cdf_explore</code> and run it cell by cell.</p>
-<p><strong>Cells 1 and 2</strong> show the table's history, one row per write, and find the version where CDF was switched on.</p>
-<p><strong>Cell 3: read the change feed.</strong> Two options do it: <code>readChangeFeed</code> and a starting version.</p>
-{{code:nb_cdf_explore:3}}
-<p><strong>You should see:</strong> for the first MERGE version, 30 <code>insert</code> rows plus 15 <code>update_preimage</code> and 15 <code>update_postimage</code> rows.</p>
-<p><strong>Cell 4: before and after, side by side.</strong></p>
-{{code:nb_cdf_explore:4}}
-<p><strong>You should see:</strong> 15 members per batch, with columns like <code>member_status: Active -&gt; Lapsed</code>. This is the question auditors and analysts ask: <em>what exactly changed, and when?</em></p>
-<p><strong>Cell 5</strong> reads only the latest write: the way a downstream step reads "just what is new".</p>
-<p><strong>Cell 6: time travel.</strong> The table exactly as it was at an earlier version.</p>
-{{code:nb_cdf_explore:6}}
-<h3>9.1 The overwrite trap</h3>
-<p>Why did we replace overwrite with MERGE? Cell 7 copies <code>silver.members</code> into a scratch table, switches CDF on, then overwrites it with <strong>the same rows</strong>:</p>
-{{code:nb_cdf_explore:7}}
-<p><strong>You should see:</strong> one <code>delete</code> and one <code>insert</code> row for every member, although nothing changed. With overwrite, the change feed is noise. With MERGE and "update only when changed", it is the truth.</p>
-<h3>9.2 Two catches to remember</h3>
-<ul>
-<li>CDF records changes only <strong>from the moment you switch it on</strong>. It does not reconstruct the past.</li>
-<li>Old change files are removed when the table is cleaned up with <code>VACUUM</code> (by default, files older than seven days). CDF is for reading <strong>recent</strong> changes, not for keeping history forever. For full history, keep the changes in a table of their own.</li>
-</ul>
-<p><strong>Checkpoint 9.</strong> You can say, for any silver table, how many rows each run inserted and updated, show a member's values before and after, and read the table as it was before the batches.</p>
-
-<h2 id="step10">Step 10: Metadata-driven in action</h2>
+<h2 id="step9">Step 9: Metadata-driven in action</h2>
 <p><strong>Purpose:</strong> see what the config table buys you: control without code changes, and proof that incremental equals full. <strong>Time:</strong> 8 minutes. In the session this is a demo.</p>
 <p>Run each example in a new notebook. Start it with a <code>%run nb_common</code> cell.</p>
-<h3>10.1 Pause a table</h3>
+<h3>9.1 Pause a table</h3>
 <div class="code"><button>Copy</button><pre><code>spark.sql(f"UPDATE delta.`{table_path('bronze', CONFIG_TABLE)}` SET is_active = false WHERE table_name = 'events'")
 display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <p>Run the pipeline: events is no longer processed, and nothing else changed. Set it back to <code>true</code> and the next run catches up from its watermark. Nothing is lost while it is paused.</p>
-<h3>10.2 Switch one table to full</h3>
+<h3>9.2 Switch one table to full</h3>
 <div class="code"><button>Copy</button><pre><code>spark.sql(f"UPDATE delta.`{table_path('bronze', CONFIG_TABLE)}` SET load_type = 'full' WHERE table_name = 'events'")</code></pre></div>
 <p>Events is tiny, so rebuilding it every run is fine. A small, slowly changing table is a fair candidate for <code>full</code>; one config value decides. Set it back to <code>incremental</code> afterwards.</p>
-<h3>10.3 Prove incremental equals full</h3>
+<h3>9.3 Prove incremental equals full</h3>
 <ol>
 <li>Note the silver row counts. Run the pipeline with <code>load_mode</code> = <code>full</code>: bronze is rebuilt from every file, silver from all of bronze.</li>
 <li>Compare: the row counts are identical. In <strong>Monitor</strong>, compare the run times of the full run and a normal incremental run.</li>
 </ol>
 <p>Two different roads, the same answer. That is the test every incremental pipeline must pass.</p>
-<h3>10.4 Adding a new table</h3>
+<h3>9.4 Adding a new table</h3>
 <p>What would it take to add a fifth AMS export, say <code>committees.csv</code>?</p>
 <div class="tw"><table><thead><tr><th>Layer</th><th>What you add</th><th>Code change?</th></tr></thead><tbody>
 <tr><td>Bronze</td><td>One row in <code>etl_config</code></td><td>None: bronze is fully generic</td></tr>
@@ -440,12 +405,12 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td>Gold</td><td>A new dimension or fact, if the board needs it</td><td>Yes: modelling is a design decision</td></tr>
 </tbody></table></div>
 <p>Metadata decides <strong>which</strong> tables and <strong>how</strong> they are loaded. It does not replace business rules. Knowing where that line sits is the real skill.</p>
-<h3>10.5 The ForEach pattern</h3>
+<h3>9.5 The ForEach pattern</h3>
 <p>Our notebooks loop over <code>etl_config</code> themselves: three notebook runs, one Spark session each. In Data Factory you will also meet <strong>Lookup, then ForEach, then Copy</strong>: a Lookup reads the config table and a ForEach runs one Copy activity per row. Use it when each table is moved by a Copy activity (for example 50 tables from SQL Server), when tables must run in parallel, or when each table must fail and retry on its own. For a handful of notebook-transformed tables, the loop inside the notebook is simpler and starts fewer Spark sessions.</p>
 
-<h2 id="step11">Step 11: Environments and naming conventions</h2>
+<h2 id="step10">Step 10: Environments and naming conventions</h2>
 <p><strong>Purpose:</strong> see how the same items move safely from development to what the board sees. <strong>Time:</strong> 7 minutes. Demo only.</p>
-<h3>11.1 One workspace per environment</h3>
+<h3>10.1 One workspace per environment</h3>
 <div class="tw"><table><thead><tr><th>Environment</th><th>Workspace</th><th>Who changes it</th><th>Data</th></tr></thead><tbody>
 <tr><td>Dev</td><td><code>ws_riverbend_dev</code></td><td>Developers, connected to Git</td><td>Small or synthetic</td></tr>
 <tr><td>Test</td><td><code>ws_riverbend_test</code></td><td>Deployment pipeline only</td><td>A realistic copy</td></tr>
@@ -456,7 +421,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <li>A <strong>deployment pipeline</strong> promotes items Dev to Test to Prod, and shows what differs between stages before you deploy.</li>
 <li>The variable library gets <strong>one value set per environment</strong>. Each workspace uses its own active value set, so the same notebook reads the right lakehouses in every stage, with no code change. That is why we moved the names out of the code in Step 2.</li>
 </ul>
-<h3>11.2 Naming standard</h3>
+<h3>10.2 Naming standard</h3>
 <p>Session 1 already used these prefixes. Writing them down turns a habit into a standard.</p>
 <div class="tw"><table><thead><tr><th>Item</th><th>Pattern</th><th>Example</th></tr></thead><tbody>
 <tr><td>Workspace</td><td><code>ws_&lt;project&gt;_&lt;env&gt;</code></td><td><code>ws_riverbend_dev</code></td></tr>
@@ -470,7 +435,7 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 </tbody></table></div>
 <p><strong>The key rule:</strong> the environment appears <strong>only in the workspace name</strong>, never in item names. Then items are named the same in Dev, Test and Prod, and deployment pipelines can pair them up.</p>
 
-<h2 id="step12">Step 12: Ten standard practices</h2>
+<h2 id="step11">Step 11: Ten standard practices</h2>
 <p>Take these to your next project. Each one was in today's lab.</p>
 <div class="tw"><table><thead><tr><th>#</th><th>Practice</th><th>Where you saw it</th></tr></thead><tbody>
 <tr><td>1</td><td>Keep bronze raw and append-only, with audit columns</td><td><code>_ingested_at</code>, <code>_source_file</code>, <code>_batch_id</code> (Step 4)</td></tr>
@@ -479,10 +444,10 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td>4</td><td>Move the watermark only after the write succeeds</td><td><code>set_watermark</code> after <code>write_table</code> (Steps 4, 5)</td></tr>
 <tr><td>5</td><td>Make every run safe to re-run</td><td>Second runs are skipped; MERGE never duplicates (Steps 4 to 6, 8)</td></tr>
 <tr><td>6</td><td>No hardcoded values: environment settings in a variable library, table settings in a config table, shared code in one notebook</td><td><code>vl_riverbend</code>, <code>etl_config</code>, <code>nb_common</code> (Steps 2, 3)</td></tr>
-<tr><td>7</td><td>Drive pipelines from metadata: add, pause or switch a table with a row, not a code change</td><td><code>is_active</code>, <code>load_type</code> (Step 10)</td></tr>
+<tr><td>7</td><td>Drive pipelines from metadata: add, pause or switch a table with a row, not a code change</td><td><code>is_active</code>, <code>load_type</code> (Step 9)</td></tr>
 <tr><td>8</td><td>Quarantine bad rows with a reason, and account for every row</td><td>Reject tables with a reason, <code>rows_rejected</code> in the run log (Steps 5, 6)</td></tr>
 <tr><td>9</td><td>Log every run and alert a person on failure</td><td><code>etl_run_log</code>, pipeline run id, On failure alert (Step 8)</td></tr>
-<tr><td>10</td><td>Separate Dev, Test and Prod workspaces, with Git, deployment pipelines and a written naming standard</td><td>Step 11</td></tr>
+<tr><td>10</td><td>Separate Dev, Test and Prod workspaces, with Git, deployment pipelines and a written naming standard</td><td>Step 10</td></tr>
 </tbody></table></div>
 
 <h2>Troubleshooting</h2>
@@ -496,7 +461,6 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <tr><td>Batch already exists</td><td>The same <code>batch_date</code> was generated before</td><td>Use a later date, or set <code>overwrite = True</code> if the batch was never loaded</td></tr>
 <tr><td>Bronze row counts doubled</td><td>An old Session 1 notebook ran, or a full reload was appended</td><td>Run bronze once with <code>load_mode = 'full'</code>, then silver with <code>load_mode = 'full'</code></td></tr>
 <tr><td>MERGE fails: multiple source rows matched</td><td>Duplicates reached the MERGE</td><td>Check <code>latest_per_key</code> runs before the MERGE (Step 5, Cell 4)</td></tr>
-<tr><td>CDF: no changes recorded yet</td><td>No MERGE since CDF was switched on</td><td>Generate a batch and run silver, then run <code>nb_cdf_explore</code> again</td></tr>
 <tr><td>Pipeline ignores <code>load_mode</code></td><td>Parameter cell not toggled, or names differ</td><td>Toggle the parameter cell; names must match exactly</td></tr>
 <tr><td>Report numbers did not change</td><td>Direct Lake has not picked up the new version yet</td><td>Refresh the report, or the semantic model from the workspace</td></tr>
 <tr><td>Spark session will not start, or a capacity message</td><td>Too many sessions on a small capacity</td><td>Stop other notebook sessions, wait a minute, retry</td></tr>
@@ -518,21 +482,20 @@ display(read_table('bronze', CONFIG_TABLE))</code></pre></div>
 <div class="tw"><table><thead><tr><th>Item</th><th>Name</th><th>Role</th></tr></thead><tbody>
 <tr><td>Variable library</td><td><code>vl_riverbend</code></td><td>Environment settings: lakehouse names and folders</td></tr>
 <tr><td>Control tables</td><td><code>etl_config</code>, <code>etl_watermark</code>, <code>etl_run_log</code></td><td>What to load, where each table left off, what each run did</td></tr>
-<tr><td>Notebooks (new)</td><td><code>nb_common</code>, <code>nb_generate_increment</code>, <code>nb_cdf_explore</code></td><td>Shared helpers and control tables, daily batches, change data feed</td></tr>
+<tr><td>Notebooks (new)</td><td><code>nb_common</code>, <code>nb_generate_increment</code></td><td>Shared helpers and control tables, daily batches</td></tr>
 <tr><td>Notebooks (changed)</td><td><code>nb_bronze_ingest</code>, <code>nb_silver_clean</code>, <code>nb_gold_model</code></td><td>Incremental bronze and silver, logged gold</td></tr>
 <tr><td>Pipeline</td><td><code>pl_riverbend_medallion</code></td><td>Same three steps, now with <code>load_mode</code> and <code>run_id</code></td></tr>
 </tbody></table></div>
 <h3>Where to go next</h3>
 <ul>
-<li><strong>Incremental gold:</strong> read each silver table's change feed from a stored version and refresh only the affected members.</li>
+<li><strong>Incremental gold:</strong> keep stable keys, MERGE new and changed rows into the facts, and refresh only the affected members.</li>
 <li><strong>Reprocess rejects:</strong> a registration rejected as <code>unknown_member</code> can become valid when the member arrives in a later batch. Re-check open rejects on every run.</li>
 <li><strong>Schema changes:</strong> decide what happens when the AMS adds a column: allow it (<code>mergeSchema</code>, as bronze does) or stop and alert.</li>
 <li><strong>Real sources:</strong> replace the generated files with a Copy activity or a mirrored database, and use Lookup and ForEach for many tables.</li>
-<li><strong>Testing:</strong> automate the "incremental equals full" check from Step 10 and run it before every deployment.</li>
+<li><strong>Testing:</strong> automate the "incremental equals full" check from Step 9 and run it before every deployment.</li>
 </ul>
 <h3>Resources</h3>
 <ul>
-<li><a href="https://docs.delta.io/latest/delta-change-data-feed.html">Delta Lake: change data feed</a></li>
 <li><a href="https://docs.delta.io/latest/delta-update.html">Delta Lake: MERGE (upsert)</a></li>
 <li><a href="https://learn.microsoft.com/fabric/cicd/variable-library/variable-library-overview">Microsoft Learn: variable libraries</a></li>
 <li><a href="https://learn.microsoft.com/fabric/data-engineering/notebook-utilities">Microsoft Learn: NotebookUtils</a></li>

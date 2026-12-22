@@ -9,7 +9,7 @@
 # | 3 | `read_table`, `write_table`, `table_exists`: any layer, by OneLake path |
 # | 4 | `read_config` (what to load), `get_watermark` / `set_watermark` (where we left off) |
 # | 5 | `log_run` (one audit row per table) and `run_all_tables` (the loop bronze and silver share) |
-# | 6 | `latest_per_key`, `merge_upsert`, `enable_cdf` |
+# | 6 | `latest_per_key`, `merge_upsert` |
 # | 7 | Creates the `etl_` control tables the first time it runs |
 
 # %%
@@ -215,10 +215,6 @@ def merge_upsert(df, layer, table, key):
     metrics = target.history(1).first()['operationMetrics']                # what that MERGE just did
     return int(metrics['numTargetRowsInserted']), int(metrics['numTargetRowsUpdated'])
 
-
-def enable_cdf(layer, table):
-    """Switch on the change data feed: from now on Delta records every row that changes."""
-    spark.sql(f"ALTER TABLE delta.`{table_path(layer, table)}` SET TBLPROPERTIES (delta.enableChangeDataFeed = true)")  # a table property: no data is rewritten
 
 # %%
 # Cell 7: create the control tables the first time (does nothing once they exist).

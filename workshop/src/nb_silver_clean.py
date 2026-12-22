@@ -5,7 +5,6 @@
 # - **Incremental**: read only bronze batches newer than the watermark, keep the newest row per key, then **MERGE**:
 #   new keys are inserted, changed keys are updated, unchanged rows are not touched.
 # - **Full**: rebuild silver from all of bronze and overwrite (the Session 1 behaviour). The first run is always full.
-# - Silver tables have the **change data feed** on, so every insert and update is recorded (see nb_cdf_explore).
 
 # %% [parameters]
 run_id = 'manual'       # the pipeline passes @pipeline().RunId
@@ -166,7 +165,6 @@ def load_silver(config_row, load_type):
 
     if load_type == 'full':                                               # first run, or load_mode full
         write_table(valid, 'silver', table, 'overwrite')                  # rebuild, as in Session 1
-        enable_cdf('silver', table)                                       # record every change from now on
         inserted, updated = rows_valid, 0                                 # a rebuild inserts every row
     else:
         inserted, updated = merge_upsert(valid, 'silver', table, key)     # insert new keys, update changed ones

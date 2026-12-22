@@ -18,7 +18,7 @@
 # 
 # **Why gold stays a full rebuild:** gold is small and rebuilt from silver in seconds, and rebuilding every
 # table together keeps the surrogate keys consistent. Load incrementally where the volume is (bronze, silver);
-# rebuild where it is small (gold). See nb_cdf_explore for how gold could go incremental later.
+# rebuild where it is small (gold).
 
 # PARAMETERS CELL ********************
 

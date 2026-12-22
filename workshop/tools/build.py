@@ -3,6 +3,7 @@
 Outputs (all generated, do not edit by hand):
   <folder>/<name>.Notebook/      every notebook as a Fabric Git item in its workspace folder (see NOTEBOOK_FOLDERS)
   workshop/import/<name>.ipynb   every notebook, for learners to import into their own workspace
+  workshop/medallion_workshop_notebooks.zip   the import notebooks in one download (extract, then import the .ipynb files)
   workshop/booklet/index.html    the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
 
 Usage:  python workshop/tools/build.py
@@ -13,6 +14,7 @@ import logging
 import re
 import sys
 import uuid
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +23,7 @@ SESSION_DIR = Path(__file__).resolve().parent.parent          # workshop/
 REPO_DIR = SESSION_DIR.parent
 SRC_DIR = SESSION_DIR / 'src'
 IMPORT_DIR = SESSION_DIR / 'import'
+IMPORT_ZIP = SESSION_DIR / 'medallion_workshop_notebooks.zip'   # beside import/, so it is never zipped into itself
 BOOKLET_TEMPLATE = SESSION_DIR / 'booklet' / 'booklet.template.html'
 BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
 
@@ -28,7 +31,7 @@ BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
 NOTEBOOK_FOLDERS = {
     'nb_bronze_ingest': 'bronze', 'nb_silver_clean': 'silver', 'nb_gold_model': 'gold',
     'nb_common': 'shared', 'nb_generate_raw_data': 'shared',
-    'nb_generate_increment': 'shared', 'nb_cdf_explore': 'shared',
+    'nb_generate_increment': 'shared',
 }
 
 # Every notebook in the workspace, with the description shown in Fabric.
@@ -39,7 +42,6 @@ NOTEBOOKS = {
     'nb_bronze_ingest': 'Bronze: incremental append by batch watermark, or full reload.',
     'nb_silver_clean': 'Silver: clean new rows and MERGE, or full rebuild.',
     'nb_gold_model': 'Gold: full rebuild, config-driven and logged.',
-    'nb_cdf_explore': 'Hands-on: read the Delta change data feed and time travel.',
 }
 
 PLATFORM_SCHEMA = 'https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json'
@@ -140,6 +142,21 @@ def ipynb(cells):
                          'language_info': {'name': 'python'}}}
 
 
+def build_import_zip(names):
+    """Zip the import notebooks flat (no folders), so learners extract and select them all at once."""
+    tmp_path = IMPORT_ZIP.with_suffix('.zip.tmp')                  # write aside first: a failed build leaves the old zip intact
+    try:
+        with zipfile.ZipFile(tmp_path, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            for name in names:                                     # only the notebooks this build produced, in NOTEBOOKS order
+                notebook = IMPORT_DIR / f'{name}.ipynb'
+                archive.write(notebook, arcname=notebook.name)     # arcname drops the folder path
+        tmp_path.replace(IMPORT_ZIP)                               # swap the finished zip into place
+    except OSError as exc:
+        tmp_path.unlink(missing_ok=True)                           # remove the partial file, then fail the build
+        raise OSError(f'Could not write {IMPORT_ZIP.name}: {exc}') from exc
+    logger.info('Import zip written: %s (%d notebooks)', IMPORT_ZIP.relative_to(REPO_DIR), len(names))
+
+
 def find_cell(notebooks, name, ref):
     """Resolve a booklet placeholder: 'params', 'run' (the %run cell) or a cell number from '# Cell N:'."""
     cells = notebooks.get(name)
@@ -173,7 +190,7 @@ def build_booklet(notebooks):
 
 
 def main():
-    """Parse, check and render every notebook, then the booklet."""
+    """Parse, check and render every notebook, then the import zip and the booklet."""
     notebooks = {}
     for name, description in NOTEBOOKS.items():
         cells = parse_source(SRC_DIR / f'{name}.py')
@@ -186,6 +203,7 @@ def main():
         IMPORT_DIR.mkdir(parents=True, exist_ok=True)
         (IMPORT_DIR / f'{name}.ipynb').write_text(json.dumps(ipynb(cells), indent=1) + '\n', encoding='utf-8')
         logger.info('%-22s %2d cells -> %s', name, len(cells), item_dir.relative_to(REPO_DIR))
+    build_import_zip(list(notebooks))
     build_booklet(notebooks)
 
 
