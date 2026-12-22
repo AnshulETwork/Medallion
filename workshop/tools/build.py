@@ -1,7 +1,7 @@
 """Build the workshop outputs from the notebook sources in workshop/src.
 
 Outputs (all generated, do not edit by hand):
-  notebooks/<name>.Notebook/     every notebook as a Fabric Git item (synced into the workspace)
+  <folder>/<name>.Notebook/      every notebook as a Fabric Git item in its workspace folder (see NOTEBOOK_FOLDERS)
   workshop/import/<name>.ipynb   every notebook, for learners to import into their own workspace
   workshop/booklet/index.html    the booklet, with {{code:<notebook>:<cell>}} placeholders filled in
 
@@ -19,11 +19,17 @@ from pathlib import Path
 # Folder layout, relative to this script, so the repo can live anywhere.
 SESSION_DIR = Path(__file__).resolve().parent.parent          # workshop/
 REPO_DIR = SESSION_DIR.parent
-NOTEBOOKS_DIR = REPO_DIR / 'notebooks'                          # Fabric workspace folder for notebooks
 SRC_DIR = SESSION_DIR / 'src'
 IMPORT_DIR = SESSION_DIR / 'import'
 BOOKLET_TEMPLATE = SESSION_DIR / 'booklet' / 'booklet.template.html'
 BOOKLET_OUTPUT = SESSION_DIR / 'booklet' / 'index.html'
+
+# Workspace folder of each notebook: one folder per medallion layer, helpers in 'supporting'.
+NOTEBOOK_FOLDERS = {
+    'nb_bronze_ingest': 'bronze', 'nb_silver_clean': 'silver', 'nb_gold_model': 'gold',
+    'nb_common': 'supporting', 'nb_generate_raw_data': 'supporting',
+    'nb_generate_increment': 'supporting', 'nb_cdf_explore': 'supporting',
+}
 
 # Every notebook in the workspace, with the description shown in Fabric.
 NOTEBOOKS = {
@@ -173,7 +179,7 @@ def main():
         cells = parse_source(SRC_DIR / f'{name}.py')
         check_syntax(name, cells)
         notebooks[name] = cells
-        item_dir = NOTEBOOKS_DIR / f'{name}.Notebook'                        # one folder per Fabric item
+        item_dir = REPO_DIR / NOTEBOOK_FOLDERS[name] / f'{name}.Notebook'    # the layer's workspace folder
         item_dir.mkdir(parents=True, exist_ok=True)
         (item_dir / 'notebook-content.py').write_text(fabric_notebook_content(cells), encoding='utf-8')
         platform_file(item_dir, name, description)

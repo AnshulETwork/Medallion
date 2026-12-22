@@ -1,33 +1,33 @@
 # Medallion
 
-Riverbend medallion workshop on Microsoft Fabric. This repo is synced to the workspace with Fabric Git integration; each top-level Fabric folder below becomes a workspace folder.
+Riverbend medallion workshop on Microsoft Fabric. This repo is synced to the workspace with Fabric Git integration; each folder below becomes a workspace folder: one per medallion layer, plus `supporting` for helper notebooks.
 
 ```
 Medallion/
-├── lakehouses/                     Session 1
-│   ├── lh_bronze.Lakehouse         raw files (Files/landing) and raw tables, plus the etl_ control tables
-│   ├── lh_silver.Lakehouse         cleaned tables and reject tables
-│   └── lh_gold.Lakehouse           star schema and member engagement
-├── config/                         Session 2
-│   └── vl_riverbend.VariableLibrary   lakehouse names and folders (no hardcoded values)
-├── notebooks/
-│   ├── nb_generate_raw_data        Session 1: the four AMS export files
-│   ├── nb_bronze_ingest            Session 1, changed in 2: append only new batches
-│   ├── nb_silver_clean             Session 1, changed in 2: clean new rows, then MERGE
-│   ├── nb_gold_model               Session 1, changed in 2: full rebuild, logged
-│   ├── nb_common                   Session 2: shared helpers; creates the etl_ control tables
-│   ├── nb_generate_increment       Session 2: one daily batch of new and changed rows
-│   └── nb_cdf_explore              Session 2: change data feed and time travel
-├── pipelines/
-│   └── pl_riverbend_medallion      Session 1, changed in 2: Bronze → Silver → Gold, load_mode parameter
-└── workshop/                       not a Fabric item, ignored by the sync
-    ├── booklet/                    the Session 2 booklet (index.html is generated)
-    ├── import/                     the notebooks as .ipynb, for learners
-    ├── src/                        notebook sources (edit these)
-    └── tools/build.py              regenerates notebooks/, import/ and the booklet code
+├── bronze/
+│   ├── lh_bronze.Lakehouse            raw files (Files/landing), raw tables, etl_ control tables
+│   └── nb_bronze_ingest               Session 1, changed in 2: append only new batches
+├── silver/
+│   ├── lh_silver.Lakehouse            cleaned tables and reject tables
+│   └── nb_silver_clean                Session 1, changed in 2: clean new rows, then MERGE
+├── gold/
+│   ├── lh_gold.Lakehouse              star schema and member engagement
+│   └── nb_gold_model                  Session 1, changed in 2: full rebuild, logged
+├── supporting/
+│   ├── nb_common                      Session 2: shared helpers; creates the etl_ control tables
+│   ├── nb_generate_raw_data           Session 1: the four AMS export files
+│   ├── nb_generate_increment          Session 2: one daily batch of new and changed rows
+│   └── nb_cdf_explore                 Session 2: change data feed and time travel
+├── pl_riverbend_medallion.DataPipeline   Bronze → Silver → Gold, load_mode parameter
+├── vl_riverbend.VariableLibrary          lakehouse names and folders (no hardcoded values)
+└── workshop/                          not a Fabric item, ignored by the sync
+    ├── booklet/                       the Session 2 booklet (index.html is generated)
+    ├── import/                        the notebooks as .ipynb, for learners
+    ├── src/                           notebook sources (edit these)
+    └── tools/build.py                 regenerates the notebooks, import/ and the booklet code
 ```
 
-The semantic model and report (Session 1, Step 6) are built in the workspace and committed from **Source control**; they will appear under `reporting/`.
+The semantic model and report (Session 1, Step 6) are built in the workspace and committed from **Source control**; move them into `gold/`.
 
 ## Run order (empty workspace)
 
