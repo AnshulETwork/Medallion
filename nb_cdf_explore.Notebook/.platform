@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_cdf_explore",
+    "description": "Hands-on: read the Delta change data feed and time travel."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "82429c25-c665-43da-a307-509dff61850e"
+  }
+}

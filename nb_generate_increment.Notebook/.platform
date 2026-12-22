@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "nb_generate_increment",
+    "description": "Simulates the AMS: writes one daily batch of new and changed rows."
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "690a9ce4-9ee9-40bc-9334-25348e3bc5ba"
+  }
+}
